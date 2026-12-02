@@ -5,7 +5,7 @@ import { WORKCELL_COLORS } from "./workcellAppearance.js";
 import { loadWorkcellSurfaces, applyWorkcellSurface } from "./workcellSurfaces.js";
 import { CABLE_RADII, createCableGeometry, updateCableGeometry, usbCablePoints, powerCablePoints, handPoseFromCableAnchor } from "./cableGeometry.js";
 
-export async function createRecordedWorkcell(container, { signal, onTime, onReady }) {
+export async function createRecordedWorkcell(container, { signal, onTime, onReady, onOrbit }) {
   const [recording, assets, surfaces] = await Promise.all([
     loadPackedJson(import.meta.env.BASE_URL+"media/workcell.json.gz",signal),
     loadCameraModels(),
@@ -37,14 +37,16 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
   const scene = new THREE.Scene();
   scene.add(rig.root);
   scene.background = new THREE.Color(WORKCELL_COLORS.background);
-  scene.add(model, new THREE.HemisphereLight("#ffffff", "#9a9c9b", 2.35));
-  const light = new THREE.DirectionalLight("#ffffff", 2.0);
+  scene.add(model, new THREE.HemisphereLight("#f4f7ff", "#9da1a8", 1.9));
+  const light = new THREE.DirectionalLight("#fff3e0", 2.1);
   light.position.set(1, -2, 5);
   light.castShadow = true;
   light.shadow.mapSize.set(1024, 1024);
   Object.assign(light.shadow.camera, {left: -1.5, right: 1.5, top: 1.5, bottom: -1.5, near: 0.1, far: 10});
   light.shadow.bias = -0.0005;
-  scene.add(light);
+  const fill = new THREE.DirectionalLight("#d5e3ff", .65);
+  fill.position.set(-1.8, 1.2, 2);
+  scene.add(light, fill);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.002, 30);
   camera.up.set(0, 0, 1);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -59,7 +61,9 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
   controls.enableDamping = false;
   controls.minDistance = 0.05;
   controls.maxDistance = 4;
+  const marks = recording.labels.map((label, index) => ({ ...label, time: recording.times[index] }));
   const duration = recording.times.at(-1);
+  const split = marks.findLast(mark => mark.task === "usb").time;
   let current = 0;
   let playing = false;
   let visible = true;
@@ -68,21 +72,58 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
   let last = performance.now();
   let lastReport = -1;
   let task = "both";
-  let view = "overview";
+  let view = "follow";
+  const pose = (position, target) => ({
+    position: new THREE.Vector3(...position), target: new THREE.Vector3(...target)
+  });
+  const views = {
+    overview: pose([1.03, -1.55, 1.22], [.48, 0, .27]),
+    portrait: pose([1.5, -1.75, 1.4], [.48, 0, .27]),
+    setup: pose([2.5, -2.6, 2.2], [.65, 0, .35]),
+    usb: pose([.7, -.16, .43], [.48, -.42, .25]),
+    charger: pose([.7, .14, .37], [.48, .42, .205]),
+  };
+  const approachTime = (taskName) => marks.find(mark => mark.task === taskName && mark.label === "Approach").time;
+  const usbApproach = approachTime("usb"), chargerApproach = approachTime("charger");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const wide = () => container.clientWidth < 600 ? views.portrait : views.overview;
+  function followInsertion() {
+    const overview = wide();
+    let from, to, fraction;
+    if (current <= split) {
+      from = overview; to = views.usb;
+      fraction = THREE.MathUtils.smoothstep(current, .8, usbApproach);
+    } else {
+      const betweenTasks = split + (chargerApproach - split) * .45;
+      if (current < betweenTasks) {
+        from = views.usb; to = overview;
+        fraction = THREE.MathUtils.smoothstep(current, split, betweenTasks);
+      } else {
+        from = overview; to = views.charger;
+        fraction = THREE.MathUtils.smoothstep(current, betweenTasks, chargerApproach);
+      }
+    }
+    if (reducedMotion.matches) fraction = fraction < .5 ? 0 : 1;
+    camera.position.lerpVectors(from.position, to.position, fraction);
+    controls.target.lerpVectors(from.target, to.target, fraction);
+    camera.lookAt(controls.target);
+  }
   const temporary = new THREE.Quaternion();
   const endQuaternion = new THREE.Quaternion();
   const render = () => {
     if(disposed||!visible)return;
     const selected=rig.sensors[view]?.camera;
+    if (view === "follow") followInsertion();
     if(selected){
       camera.position.copy(selected.position);camera.quaternion.copy(selected.quaternion);camera.fov=selected.fov;
     }
-    renderCameraViews(renderer,scene,camera,rig,container.clientWidth,container.clientHeight);
+    renderCameraViews(renderer,scene,camera,rig,container.clientWidth,container.clientHeight,Boolean(selected));
   };
-  const limits = () => task === "usb" ? [0, recording.times[7]] : task === "charger" ? [recording.times[7], duration] : [0, duration];
+  const limits = () => task === "usb" ? [0, split] : task === "charger" ? [split, duration] : [0, duration];
 
   function seek(time) {
-    current = Math.max(0, Math.min(duration, time));
+    const [start, end] = limits();
+    current = Math.max(start, Math.min(end, time));
     let index = 0;
     while (index < recording.times.length - 2 && recording.times[index + 1] < current) index++;
     const fraction = Math.min(1, (current - recording.times[index]) /
@@ -120,7 +161,10 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
     if (Math.abs(lastReport - current) > 0.09 || !playing) {
       lastReport = current;
       const label = recording.labels[fraction >= 0.999999 ? index + 1 : index];
-      onTime(current, label.task === "both" ? "Ready" : (label.task === "usb" ? "USB-C" : "Charger") + " · " + label.label);
+      let phase = label.task === "both" ? (current ? "USB-C · Approach" : "Ready") : (label.task === "usb" ? "USB-C" : "Charger") + " · " + label.label;
+      if (task === "charger" && current === split) phase = "Charger · Ready";
+      else if (current > split && label.task === "usb") phase = "Charger · Approach";
+      onTime(current, phase);
     }
     render();
   }
@@ -129,14 +173,11 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
     view = next;
     controls.enabled=!rig.sensors[next];
     camera.fov=42;
-    let target = [0.48, 0, 0.27];
-    let position = [1.03, -1.55, 1.22];
-    if(next==="setup"){target=[.65,0,.35];position=[2.5,-2.6,2.2];}
-    if (next === "usb") { target = [0.48, -0.42, 0.25]; position = [0.7, -0.16, 0.43]; }
-    if (next === "charger") { target = [0.48, 0.42, 0.205]; position = [0.7, 0.14, 0.37]; }
-    if (container.clientWidth < 600 && next === "overview") position = [1.5, -1.75, 1.4];
-    camera.position.set(...position);
-    controls.target.set(...target);
+    const preset = next === "overview" || next === "follow" ? wide() : views[next];
+    if (preset) {
+      camera.position.copy(preset.position);
+      controls.target.copy(preset.target);
+    }
     controls.update();
     render();
   }
@@ -149,33 +190,44 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
     render();
   });
   resize.observe(container);
-  const observer = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    last = performance.now();
-    render();
-  }, { threshold: 0.05 });
-  observer.observe(container);
-  controls.addEventListener("change", render);
-  let lastRender=0;
+  let renderedAt = 0;
   function tick(now) {
-    if (disposed) return;
-    const delta = Math.min((now - last) / 1000, 0.1);
+    request = 0;
+    if (disposed || !playing || !visible || document.hidden) return;
+    const [start, end] = limits();
+    const next = current + (now - last) / 1000;
+    current = next > end ? start + (next - start) % (end - start) : next;
     last = now;
-    if (playing && visible && !document.hidden) {
-      const [start,end]=limits();
-      current=current+delta>end?start:current+delta;
-      if(now-lastRender>40){lastRender=now;seek(current);}
+    if (now - renderedAt >= 40) {
+      renderedAt = now;
+      seek(current);
     }
     request = requestAnimationFrame(tick);
   }
+  function schedule() {
+    cancelAnimationFrame(request);
+    request = 0;
+    last = performance.now();
+    if (!disposed && playing && visible && !document.hidden) request = requestAnimationFrame(tick);
+  }
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    schedule();
+    if (visible) render();
+  });
+  observer.observe(container);
+  document.addEventListener("visibilitychange", schedule);
+  controls.addEventListener("start", () => {
+    if (view === "follow") { view = "overview"; onOrbit(); }
+  });
+  controls.addEventListener("change", render);
   setView(view);
   seek(0);
-  request = requestAnimationFrame(tick);
-  onReady(duration);
+  onReady({ duration, split, marks });
   return {
     seek,
     setView,
-    play: (value) => { playing = value; },
+    play(value) { playing = value; schedule(); },
     task: (value) => { task = value; seek(limits()[0]); },
     reset: () => seek(limits()[0]),
     dispose() {
@@ -183,6 +235,7 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
       cancelAnimationFrame(request);
       resize.disconnect();
       observer.disconnect();
+      document.removeEventListener("visibilitychange", schedule);
       controls.dispose();
       const geometries = new Set(), materials = new Set();
       model.traverse((object) => {

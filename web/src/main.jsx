@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import videos from './videos.json';
+import ComparisonLibrary from './ComparisonLibrary.jsx';
 import insertion from './insertion.json';
 import real from './real.json';
 import './style.css';
@@ -9,33 +9,83 @@ import CodewordExplorer from './CodewordExplorer.jsx';
 import {MotivationDiagram,SystemArchitecture} from "./ResearchDiagrams.jsx";
 import Workcell from './Workcell.jsx';
 import './refinement.css';
+import './project-page.css';
 const BASE = import.meta.env.BASE_URL;
 const file = p => BASE + p;
 const codeLink = import.meta.env.VITE_SUPPLEMENTARY === 'true' ? '../code/README.md' : 'https://github.com/NEBULIS-Lab/CarryQ';
 const paper = file('paper.pdf');
 const supplement = import.meta.env.VITE_SUPPLEMENTARY === 'true' ? '../appendix.pdf' : file('appendix.pdf');
 const fmt = n => Number(n).toFixed(2);
-const links = [['demo', 'Demo'], ['method', 'Method'], ['real', 'Real robot'], ['results', 'Results'], ['analysis', 'Analysis'], ['gallery', 'Videos']];
+const links = [
+  ['demo', 'Demo'], ['motivation', 'Motivation'], ['method', 'Method'],
+  ['analysis', 'Analysis'], ['real', 'Real robot'], ['results', 'Results'], ['gallery', 'Videos']
+];
+
 function Wordmark() {
   return <><span className="wordmark-carry">Carry</span><span className="wordmark-q">Q</span></>;
 }
-function Video({
-  item,
-  hero = false
-}) {
-  const ref = useRef();
+
+function Navigation() {
+  const [expanded, setExpanded] = useState(false);
+  const [active, setActive] = useState('');
+  const toggle = useRef(null);
+  const nav = useRef(null);
+
   useEffect(() => {
-    const node = ref.current;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) node.pause();
-    }, {
-      threshold: .15
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
+    const sections = links.map(([id]) => document.getElementById(id)).filter(Boolean);
+    let frame = 0;
+    function update() {
+      frame = 0;
+      let current = '';
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top <= 105) current = section.id;
+      }
+      setActive(current);
+    }
+    function schedule() {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    }
+    schedule();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      window.cancelAnimationFrame(frame);
+    };
   }, []);
-  return <figure className={'video-card ' + (hero ? 'hero-video' : '')}><video ref={ref} controls playsInline muted preload="none" poster={file('media/' + item.poster)} src={file('media/' + item.file)} aria-label={item.title + ' Memoryless versus CarryQ comparison'} /><figcaption><strong>{item.title}</strong></figcaption></figure>;
+
+  useEffect(() => {
+    if (!expanded) return;
+    function dismiss(event) {
+      if (!nav.current?.contains(event.target)) setExpanded(false);
+    }
+    function escape(event) {
+      if (event.key === 'Escape') { setExpanded(false); toggle.current?.focus(); }
+    }
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [expanded]);
+
+  return <nav className="nav" ref={nav} aria-label="Project sections">
+    <div className="wrap nav-inner">
+      <a className="brand wordmark" href="#" aria-label="CarryQ, back to top" onClick={() => setExpanded(false)}><Wordmark /></a>
+      <button className="mobile-sections" ref={toggle} aria-expanded={expanded} aria-controls="section-links"
+        onClick={() => setExpanded(!expanded)}>Sections <span aria-hidden="true">{expanded ? '−' : '+'}</span></button>
+      <div className="nav-links" id="section-links" data-expanded={expanded}>
+        {links.map(([id, label]) => <a key={id} href={'#' + id} aria-current={active === id ? 'location' : undefined}
+          onClick={() => setExpanded(false)}>{label}</a>)}
+      </div>
+    </div>
+  </nav>;
 }
+
 function SectionHead({
   n,
   title,
@@ -75,12 +125,12 @@ function Results() {
     return [task, +get('Memoryless').s2_pct, +get('CarryQ').s2_pct, `${get('Memoryless').s2_successes} → ${get('CarryQ').s2_successes} / 120 episodes`];
   });
   return <section id="results" className="wrap section">
-    <SectionHead n="Execution evidence" title="Execution across tokenizers, tasks and policies">A shared interface isolates what temporal encoding changes.</SectionHead>
+    <SectionHead title="Execution across tokenizers, tasks and policies">Task success with Memoryless and CarryQ under the same action interface.</SectionHead>
     <div className="chart-top evaluation-top"><div className="legend"><span className="baseline">Memoryless</span><span className="ours">CarryQ</span></div><button className="text-button" onClick={()=>setTable(!table)}>{table?'Chart view':'Table view'}</button></div>
     <div className="evaluation-grid">
       {Object.entries(resultSets).map(([name,data])=><article className={"panel-surface evaluation-card evaluation-"+({Replay:"replay","Additional tasks":"additional","Closed-loop":"closed"}[name])} key={name}>
         <div className="evaluation-heading"><h3>{name}</h3></div>
-        {table ? <div className="table-scroll"><table><thead><tr><th>Setting</th><th>ML</th><th>CarryQ</th><th>Gain</th></tr></thead><tbody>{data.rows.map(([label,a,b,note])=><tr key={label}><td>{label}<small>{note}</small></td><td>{fmt(a)}%</td><td>{fmt(b)}%</td><td>+{fmt(b-a)}</td></tr>)}</tbody></table></div> : name==='Additional tasks' ? <div className="additional-summary">
+        {table ? <div className="table-scroll"><table><thead><tr><th>Setting</th><th>ML</th><th>CarryQ</th><th>Gain (pp)</th></tr></thead><tbody>{data.rows.map(([label,a,b,note])=><tr key={label}><td>{label}<small>{note}</small></td><td>{fmt(a)}%</td><td>{fmt(b)}%</td><td>+{fmt(b-a)}</td></tr>)}</tbody></table></div> : name==='Additional tasks' ? <div className="additional-summary">
           <div className="additional-stat"><span>Memoryless</span><strong className="baseline">58.75<small>%</small></strong><small>141 / 240</small></div>
           <div className="additional-stat"><span>CarryQ</span><strong className="ours">92.92<small>%</small></strong><small>223 / 240</small></div>
           <div className="cohort-gain">+34.17 <span>percentage points</span></div>
@@ -107,22 +157,6 @@ function Real() {
   </section>;
 }
 
-function Gallery() {
-  const [filter, setFilter] = useState('All');
-  return <section className="section wrap" id="gallery"><SectionHead n="Video gallery" title="Recorded task comparisons">Selected Memoryless-failure / CarryQ-success pairs, shown side by side with matched cameras.</SectionHead><div className="tabs">{['All', 'Replay', 'Closed-loop'].map(f => <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>)}</div><div className="video-grid">{videos.filter(v => filter === 'All' || v.group === filter).map(v => <div key={v.file}><Video item={v} /><p className="caption">{v.group === 'Replay' ? 'Matched recorded-source replay.' : v.source_id.startsWith('robotwin') ? 'Separate paired SeedPolicy qualitative recording.' : 'Saved paired closed-loop execution.'} 4-bit encoding.</p></div>)}</div></section>;
-}
-function VideoSelector() {
-  const [selected, setSelected] = useState(videos[6]);
-  return <div className="video-selector">
-      <Video key={selected.file} item={selected} hero />
-      <div className="video-playlist" role="group" aria-label="Recorded comparison task">
-        <h2>Execution comparisons</h2>
-        {videos.map(item => <button key={item.file} aria-pressed={item.file === selected.file} onClick={() => setSelected(item)}>
-            <span>{item.title}</span><span aria-hidden="true">▷</span>
-          </button>)}
-      </div>
-    </div>;
-}
 function MethodSection() {
   return <section className="section wrap" id="method">
       <SectionHead n="Method" title="Carry error forward through the token sequence">
@@ -137,7 +171,7 @@ function MethodSection() {
       </div>
       <div className="mechanism-heading">
         <h3>Follow every codeword choice</h3>
-        <p>Follow the automatic codeword sequence, or change the increment and reset length to inspect the residual.</p>
+        <p>Change the requested increment or the reset interval to see when the selected codeword switches.</p>
       </div>
       <CodewordExplorer />
       <div className="integration-panel">
@@ -157,23 +191,41 @@ function MethodSection() {
     </section>;
 }
 function Citation() {
-  const [copied, setCopied] = useState(false);
-  const bibtex = `@misc{carryq,
-  title = {Beyond Pointwise Accuracy: Temporal Error Structure in Robot Action Tokenization},
+  const [message, setMessage] = useState('Copy BibTeX');
+  const source = useRef(null);
+  const bibtex = `@misc{liu2026carryq,
+  title = {CarryQ: Temporal Error Compensation for Robot Action Tokenization},
   author = {Liu, Shuaijun and You, Feiyang and Zhang, Chenglong and Hao, Shuyang and Wu, Chengyu and Su, Ningxin},
-  url = {https://nebulis-lab.com/CarryQ},
-  note = {Manuscript; arXiv identifier forthcoming}
+  year = {2026},
+  eprint = {2611.35389},
+  archivePrefix = {arXiv},
+  primaryClass = {cs.RO},
+  url = {https://arxiv.org/abs/2611.35389}
 }`;
-  return <section className="section wrap citation" id="citation"><div className="citation-heading"><h2>Citation</h2><button onClick={async()=>{await navigator.clipboard.writeText(bibtex);setCopied(true);}}> {copied?'Copied':'Copy BibTeX'} </button></div><p className="caption">The arXiv identifier will be added when available.</p><pre><code>{bibtex}</code></pre></section>;
+  async function copyCitation() {
+    try {
+      await navigator.clipboard.writeText(bibtex);
+      setMessage('Copied');
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(source.current);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      setMessage('Selected · copy manually');
+    }
+  }
+  return <section className="section wrap citation" id="citation">
+    <div className="citation-heading"><h2>Citation</h2><button onClick={copyCitation} aria-live="polite">{message}</button></div>
+    <p><a href="https://arxiv.org/abs/2611.35389">arXiv:2611.35389</a></p>
+    <pre><code ref={source}>{bibtex}</code></pre>
+  </section>;
 }
 
 function App() {
   return <>
     <a className="skip" href="#main">Skip to content</a>
-    <nav className="nav"><div className="wrap nav-inner">
-      <a className="brand wordmark" href="#" aria-label="CarryQ"><Wordmark /></a>
-      <div className="nav-links">{links.map(([id, label]) => <a key={id} href={"#" + id}>{label}</a>)}</div>
-    </div></nav>
+    <Navigation />
     <main id="main">
       <header className="hero wrap">
         <div className="hero-intro">
@@ -198,15 +250,9 @@ function App() {
           <div title="PiPER with π₀.₅, 6-bit encoding"><span>Real robot, 6 bit</span><strong>16 → 42%</strong></div>
         </div>
       </header>
-      <section className="section wrap" id="comparisons">
-        <SectionHead n="Recorded execution" title="Compare Memoryless and CarryQ">
-          Paired examples across action tokenizers and policy sources.
-        </SectionHead>
-        <VideoSelector />
-      </section>
       <section className="section wrap" id="motivation">
         <SectionHead n="The problem" title="Small rounding errors can persist">
-          Fine alignment often requires repeated small increments. When their encoding errors point in the same direction, the cumulative command diverges.
+          A plug may need several small sideways corrections to line up with a socket. Watch where the same commands take it under each encoder.
         </SectionHead>
         <MotivationDiagram />
       </section>
@@ -214,7 +260,7 @@ function App() {
       <TemporalEvidence />
       <Real />
       <Results />
-      <Gallery />
+      <ComparisonLibrary />
       <Citation />
     </main>
     <footer className="wrap"><a className="brand wordmark" href="#" aria-label="CarryQ"><Wordmark /></a><span>Temporal residual-feedback action encoding</span></footer>

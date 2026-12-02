@@ -276,7 +276,7 @@ function Controller({ command, onStatus, onFinish, onReady, onTask }) {
   return null;
 }
 
-export default function InsertionDemo() {
+export default function InsertionDemo({ visible = true, onUnavailable }) {
   const [ready, setReady] = useState(false),
     [running, setRunning] = useState(false);
   const [paused, setPaused] = useState(false),
@@ -314,11 +314,12 @@ export default function InsertionDemo() {
   };
   return (
     <>
-      <MujocoProvider timeout={120000} onError={(e) => setStatus(e.message)}>
+      <MujocoProvider timeout={120000} onError={onUnavailable}>
         <MujocoCanvas
           key={generation}
           config={config}
-          paused={paused}
+          paused={paused || !visible}
+          frameloop={visible ? "always" : "never"}
           shadows
           camera={{
             position: [1.28, -1.45, 1.22],
@@ -329,10 +330,7 @@ export default function InsertionDemo() {
           }}
           dpr={[1, 1.5]}
           gl={{ antialias: true }}
-          onError={(e) => {
-            setStatus(e.message);
-            setReady(false);
-          }}
+          onError={onUnavailable}
           style={{ width: "100%", height: "100%" }}
         >
           <Camera view={view} />
@@ -362,7 +360,7 @@ export default function InsertionDemo() {
         </MujocoCanvas>
       </MujocoProvider>
       {ready && !started && <PlayOverlay live onPlay={play}/>}
-      <CameraFeedLabels onSelect={setView} />
+      {ready && <CameraFeedLabels onSelect={setView} view={view} />}
       <section className="panel" aria-label="Insertion controls">
         <div className="title">Franka · Precision insertion</div>
         <label>

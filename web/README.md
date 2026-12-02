@@ -59,10 +59,13 @@ The exporter preserves the rendered geometry as BufferGeometry, world poses,
 materials and per-state cable geometry. The packer deduplicates geometry and
 stores exact Float32 attributes as binary data. Source state hashes are retained.
 The recorded viewer renders and interpolates saved poses. Its loading poster is
-a capture of the same initial workcell. The original MuJoCo mode remains
-available through the mode selector.
+a capture of the same initial workcell. The viewer offers task and camera selection,
+phase seeking and a live MuJoCo mode. Its low-bandwidth Video option plays the
+complete USB-C and charger sequence with four synchronized camera views. The
+860 × 532 H.264 film uses the original recorded preview frames at 8 fps.
 
-The current dark method illustrations are in `src/ResearchDiagrams.jsx`.
+The plug alignment illustration is in `src/AlignmentDiagram.jsx`; the system diagram is in
+`src/ResearchDiagrams.jsx`.
 They compute their example values from the shared encoder and support animation
 and seeking. Camera assets and mounting transforms are in `src/cameraRig.js`.
 The same rig and view renderer serve live physics and recorded playback.

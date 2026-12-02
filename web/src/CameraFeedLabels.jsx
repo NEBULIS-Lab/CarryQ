@@ -1,8 +1,13 @@
 import React from "react";
-import { SENSOR_KEYS, SENSOR_LABELS } from "./cameraRig.js";
+import { SENSOR_KEYS, SENSOR_LABELS } from "./workcellViews.js";
 
-export default function CameraFeedLabels({onSelect}) {
-  return <div className="sensor-feed-labels" aria-label="Synchronized camera views">
-    {SENSOR_KEYS.map((key,index)=><button key={key} onClick={()=>onSelect(key)}>{SENSOR_LABELS[index]}</button>)}
+export default function CameraFeedLabels({ onSelect, view }) {
+  return <div className="sensor-feed-labels" role="group" aria-label="Enlarge a synchronized camera view">
+    {SENSOR_KEYS.map((key, index) => (
+      <button key={key} type="button" aria-label={SENSOR_LABELS[index]} aria-pressed={view === key}
+        onClick={() => onSelect(view === key ? "overview" : key)}>
+        <span>{SENSOR_LABELS[index]}</span>
+      </button>
+    ))}
   </div>;
 }

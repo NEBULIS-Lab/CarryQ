@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { encodeExample } from "./encoding.mjs";
-import { useActionPlayback } from "./useActionPlayback.js";
+export { MotivationDiagram } from "./AlignmentDiagram.jsx";
 import "./research-diagrams.css";
 
 function usePlayback(length, delay) {
@@ -31,98 +31,6 @@ function DiagramControls({playback, length, label}) {
     <label>{label}<input aria-label={label} type="range" min="0" max={length} value={playback.step} onChange={event => playback.seek(+event.target.value)} /></label>
     <output>{playback.step} / {length}</output>
   </div>;
-}
-
-export function MotivationDiagram() {
-  const [length, setLength] = useState(32);
-  const playback = useActionPlayback(length, .42);
-  const rows = encodeExample({increment: 1.25 / 8, reset: 8, steps: length});
-  const completed = Math.floor(playback.progress);
-  const fraction = playback.progress - completed;
-  const before = completed ? rows[completed - 1] : {requested: 0, mlSum: 0, cqSum: 0};
-  const after = rows[Math.min(completed, length - 1)];
-  const value = key => before[key] + (after[key] - before[key]) * fraction;
-  const x = t => 535 + t / length * 488;
-  const max = length * .5 * 1.08;
-  const y = value => 277 - value / max * 187;
-  const line = key => [[x(0), y(0)], ...rows.slice(0, completed).map(item => [x(item.step), y(item[key])]),
-    ...(fraction ? [[x(playback.progress), y(value(key))]] : [])].map(point => point.join(",")).join(" ");
-  const ticks = [0, length / 4, length / 2, length * .75, length];
-  const cursor = x(playback.progress);
-  const gap = [[x(0),y(0)],...rows.slice(0,completed).map(row=>[x(row.step),y(row.mlSum)]),...(fraction?[[cursor,y(value('mlSum'))]]:[]),[cursor,y(value('requested'))],...rows.slice(0,completed).reverse().map(row=>[x(row.step),y(row.requested)])].map(point=>point.join(',')).join(' ');
-  const windowStart = Math.min(length-8,Math.floor(Math.max(0,playback.progress-.00001)/8)*8);
-  const localProgress = playback.progress-windowStart;
-  const localCompleted = Math.floor(localProgress),localFraction = localProgress-localCompleted;
-  const base = windowStart ? rows[windowStart-1] : {requested:0,cqSum:0};
-  const windowRows = rows.slice(windowStart,windowStart+8);
-  const zx = t=>60+t/8*690, zy = value=>179-value/1.6*143;
-  const localValue = key=>value(key)-base[key];
-  const localLine = key=>[[zx(0),zy(0)],...windowRows.slice(0,localCompleted).map((row,index)=>[zx(index+1),zy(row[key]-base[key])]),...(localFraction?[[zx(localProgress),zy(localValue(key))]]:[])].map(point=>point.join(',')).join(' ');
-  return <figure className={"research-diagram motivation-diagram"+(playback.playing?" is-playing":"")} ref={playback.host}>
-    <div className="diagram-topline"><h3>One small command, repeated over time</h3><div className="diagram-legend"><span className="source-key">Requested</span><span className="ml-key">Memoryless</span><span className="cq-key">CarryQ</span></div></div>
-    <div className="diagram-scroll">
-      <svg viewBox="0 0 1100 340" role="img" aria-label={`Continuous animation of ${length} computed actions and cumulative command sums`}>
-        <rect className="diagram-zone" x="16" y="20" width="233" height="289" rx="12"/>
-        <text className="diagram-section-label" x="34" y="46">FINE ALIGNMENT</text>
-        <g className="connector-sketch">
-          <g transform={`translate(0 ${12 * Math.min(1, playback.progress / 8)})`}><path d="M53 102h72v52H53zM68 154v29h9v-29M104 154v29h9v-29M85 78v24M94 78v24"/><path className="cq-stroke" d="M61 113h57"/></g>
-          <path d="M54 222h142v38H54zM77 235h17M130 235h17"/>
-          <path className="source-stroke" d="M153 113v80" strokeDasharray="4 5"/>
-          <circle className="source-dot" cx="153" cy={113 + 80 * fraction} r="4"/>
-        </g>
-        <text x="34" y="284" className="diagram-note">A small increment at every step</text>
-        <rect className="diagram-zone" x="269" y="20" width="215" height="289" rx="12"/>
-        <text className="diagram-section-label" x="287" y="46">SAME QUANTIZATION GRID</text>
-        <line className="axis-stroke" x1="327" y1="83" x2="327" y2="233"/>
-        {[103,158,213].map(cy => <line key={cy} className="axis-stroke" x1="318" y1={cy} x2="337" y2={cy}/>)}
-        <text x="304" y="108" textAnchor="end">+½</text><text x="304" y="163" textAnchor="end">0</text><text x="304" y="218" textAnchor="end">−½</text>
-        <circle className="source-dot" cx="327" cy="141" r="6"/>
-        <circle className="ml-dot" cx="327" cy="103" r="6"/>
-        <path className="diagram-wire" d="M341 141H367V103H341"/>
-        <text className="source-text" x="351" y="165">aₜ = 0.15625Δ</text>
-        <text className="ml-text" x="351" y="94">qₜ = 0.50Δ</text>
-        <text x="287" y="264" className="diagram-note">Same-sign error repeats:</text>
-        <text x="287" y="284" className="source-text">+0.34375Δ per action</text>
-        <text className="diagram-section-label" x="535" y="46">CUMULATIVE COMMAND</text>
-        {Array.from({length: length / 8}, (_,i) => <g key={i}><rect x={x(i*8)} y="78" width={488*8/length} height="199" fill={i%2 ? "#8080ff08" : "transparent"}/>{i>0 && <line className="window-boundary" x1={x(i*8)} x2={x(i*8)} y1="78" y2="277"/>}</g>)}
-        {[0,.25,.5,.75,1].map(ratio => <g key={ratio}><line className="chart-grid" x1="535" x2="1023" y1={y(ratio*length*.5)} y2={y(ratio*length*.5)}/><text className="axis-label" x="523" y={y(ratio*length*.5)+4} textAnchor="end">{ratio*length*.5}Δ</text></g>)}
-        {ticks.map(t => <text key={t} className="axis-label" x={x(t)} y="301" textAnchor="middle">{t}</text>)}
-        <text className="diagram-note" x="1023" y="326" textAnchor="end">Executed actions · 8-action reset windows</text>
-        <line x1={cursor} x2={cursor} y1="78" y2="277" className="action-cursor"/>
-        <polygon points={gap} className="cumulative-gap"/>
-        <polyline className="diagram-curve source-stroke" points={line("requested")}/>
-        <polyline className="diagram-curve ml-stroke" points={line("mlSum")}/>
-        <polyline className="diagram-curve cq-stroke" points={line("cqSum")}/>
-        {[["requested","source-dot"],["mlSum","ml-dot"],["cqSum","cq-dot"]].map(([key,color])=><circle key={key} className={color} cx={cursor} cy={y(value(key))} r="5"/>)}
-        {completed>=4 && <g><line className="gap-bracket" x1={cursor} x2={cursor} y1={y(value('mlSum'))} y2={y(value('requested'))}/><text className="gap-label" x={cursor>970?cursor-10:cursor+10} textAnchor={cursor>970?'end':'start'} y={(y(value('mlSum'))+y(value('requested')))/2}>+{(value('mlSum')-value('requested')).toFixed(2)}Δ</text></g>}
-      </svg>
-    </div>
-    <div className="motivation-window">
-      <div><h4>Inside one reset window</h4><p>CarryQ alternates its codewords so that successive errors compensate.</p><span>Actions {windowStart+1}–{windowStart+8}</span></div>
-      <div className="window-plot"><svg viewBox="0 0 800 230" role="img" aria-label="Magnified CarryQ and requested cumulative commands within the current eight-action window">
-        {[0,.5,1,1.5].map(t=><g key={t}><line className="chart-grid" x1="60" x2="750" y1={zy(t)} y2={zy(t)}/><text x="47" y={zy(t)+5} textAnchor="end">{t}Δ</text></g>)}
-        {[0,2,4,6,8].map(t=><text key={t} x={zx(t)} y="205" textAnchor="middle">{t}</text>)}
-        <text x="750" y="226" textAnchor="end">Action within window</text>
-        <polyline className="diagram-curve source-stroke" points={localLine('requested')}/>
-        <polyline className="diagram-curve cq-stroke" points={localLine('cqSum')}/>
-        <circle className="source-dot" cx={zx(localProgress)} cy={zy(localValue('requested'))} r="5"/>
-        <circle className="cq-dot" cx={zx(localProgress)} cy={zy(localValue('cqSum'))} r="5"/>
-      </svg></div>
-    </div>
-    <div className="motivation-readouts">
-      <span>Requested sum <b className="source-text">{value("requested").toFixed(2)}Δ</b></span>
-      <span>Memoryless sum <b className="ml-text">{value("mlSum").toFixed(2)}Δ</b></span>
-      <span>CarryQ sum <b className="cq-text">{value("cqSum").toFixed(2)}Δ</b></span>
-      <span>Memoryless discrepancy <b>{(value("mlSum")-value("requested")).toFixed(2)}Δ</b></span>
-    </div>
-    <div className="diagram-controls motivation-controls">
-      <button onClick={playback.toggle}>{playback.playing ? "Pause animation" : "Play animation"}</button>
-      <label>Executed actions<input aria-label="Executed actions" type="range" min="0" max={length} step=".01" value={playback.progress} onChange={event=>playback.seek(+event.target.value)}/></label>
-      <output>{completed} / {length}</output>
-      <select aria-label="Animation action count" value={length} onChange={event=>setLength(+event.target.value)}>{[16,32,64].map(n=><option key={n} value={n}>{n} actions</option>)}</select>
-    </div>
-    <figcaption>Scalar example on a fixed grid, with an eight-action residual reset.</figcaption>
-  </figure>;
 }
 
 const interfaceModes = {

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-export const SENSOR_KEYS = ["global-usb", "wrist-usb", "global-charger", "wrist-charger"];
-export const SENSOR_LABELS = ["USB-C · external", "USB-C · wrist", "Charger · external", "Charger · wrist"];
+import { SENSOR_KEYS } from "./workcellViews.js";
+export { SENSOR_KEYS, SENSOR_LABELS } from "./workcellViews.js";
 export const CAMERA_SPECS = {
   "global-usb": {position:[1.55,-.74,1.09],target:[.48,-.42,.22],fov:47},
   "global-charger": {position:[1.55,.74,1.09],target:[.48,.42,.19],fov:47},
@@ -111,7 +111,7 @@ export function feedHeight(width,height) {
 }
 
 // A single WebGL renderer draws the workcell and the four synchronized sensors.
-export function renderCameraViews(renderer,scene,main,rig,width,height) {
+export function renderCameraViews(renderer,scene,main,rig,width,height,sensorView = false) {
   const strip=feedHeight(width,height);
   renderer.shadowMap.autoUpdate=false;
   renderer.shadowMap.needsUpdate=true;
@@ -124,7 +124,9 @@ export function renderCameraViews(renderer,scene,main,rig,width,height) {
   renderer.setScissor(0,strip,width,height-strip);
   main.aspect=width/(height-strip);
   main.updateProjectionMatrix();
+  rig.root.visible = !sensorView;
   renderer.render(scene,main);
+  rig.root.visible = true;
   for(let i=0;i<SENSOR_KEYS.length;i++){
     const sensor=rig.sensors[SENSOR_KEYS[i]];
     const x=Math.round(i*width/4),end=Math.round((i+1)*width/4);

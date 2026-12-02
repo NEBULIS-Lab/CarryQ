@@ -96,7 +96,7 @@ export function TaskCameras({view}) {
     const selected=rig.sensors[view]?.camera;
     if(selected){main.position.copy(selected.position);main.quaternion.copy(selected.quaternion);main.fov=selected.fov;}
     gl.autoClear=false;
-    renderCameraViews(gl,scene,main,rig,size.width,size.height);
+    renderCameraViews(gl,scene,main,rig,size.width,size.height,Boolean(selected));
   },1);
   return null;
 }
