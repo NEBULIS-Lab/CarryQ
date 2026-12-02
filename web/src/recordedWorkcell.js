@@ -1,13 +1,15 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import {unpackGeometry,loadPackedJson,loadCameraModels,createCameraRig,renderCameraViews} from "./cameraRig.js";
+import {unpackGeometry,loadCameraModels,createCameraRig,renderCameraViews} from "./cameraRig.js";
+import recordedUrl from "./generated/recorded-workcell.bin.gz?url";
+import { loadRecordedDelivery } from "./recordingTransport.js";
 import { WORKCELL_COLORS } from "./workcellAppearance.js";
 import { loadWorkcellSurfaces, applyWorkcellSurface } from "./workcellSurfaces.js";
 import { CABLE_RADII, createCableGeometry, updateCableGeometry, usbCablePoints, powerCablePoints, handPoseFromCableAnchor } from "./cableGeometry.js";
 
 export async function createRecordedWorkcell(container, { signal, onTime, onReady, onOrbit }) {
   const [recording, assets, surfaces] = await Promise.all([
-    loadPackedJson(import.meta.env.BASE_URL+"media/workcell.json.gz",signal),
+    loadRecordedDelivery(recordedUrl,signal),
     loadCameraModels(),
     loadWorkcellSurfaces(),
   ]);

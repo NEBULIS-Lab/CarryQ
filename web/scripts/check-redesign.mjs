@@ -17,12 +17,14 @@ try {
   });
   page.on("request", (request) => requests.push(request.url()));
   await page.goto(process.argv[2] || "http://127.0.0.1:38125/CarryQ/", { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => document.querySelector("#playback-view")?.disabled === false);
+  await page.getByRole("button", { name: "Start recorded demonstration" }).waitFor();
+  assert.ok(await page.locator("#playback-view").isDisabled());
   assert.ok(!requests.some((url) => url.includes("/franka/") || url.includes("/InsertionDemo-")));
   assert.ok(await page.locator(".recorded-canvas").evaluate((element) => element.getBoundingClientRect().top < innerHeight && element.getBoundingClientRect().height >= 600));
 
   const demo = page.locator("#demo");
   await demo.getByRole("button", { name: "Start recorded demonstration", exact: true }).click();
+  await page.waitForFunction(() => document.querySelector("#playback-view")?.disabled === false, null, { timeout: 90000 });
   assert.equal(await demo.getByRole("button", { name: "Start recorded demonstration", exact: true }).count(),0);
   await page.waitForFunction(() => +document.querySelector("#scene-time").value > 0.3);
   await demo.getByRole("button", { name: "Pause", exact: true }).click();

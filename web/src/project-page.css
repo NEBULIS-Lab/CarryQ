@@ -106,3 +106,5 @@
   .integration-flow span { padding: 6px 3px; font-size: .8125rem; }
   .real-results-table th, .real-results-table td { padding-inline: 3px; }
 }
+.real-photos picture { display: block; }
+.real-photos img { height: auto; }

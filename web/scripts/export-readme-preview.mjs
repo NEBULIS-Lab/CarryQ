@@ -13,7 +13,9 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Start recorded demonstration' }).click();
   await page.waitForFunction(() => document.querySelector('#playback-view')?.disabled === false, null, { timeout: 120000 });
+  await page.locator('#demo').getByRole('button', { name: 'Pause', exact: true }).click();
   await page.addStyleTag({ content: `
     html { scroll-behavior: auto !important; }
     .recorded-canvas { width: 860px !important; height: 530px !important; border-radius: 0 !important; }

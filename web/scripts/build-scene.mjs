@@ -1,4 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { writeRecordedDelivery } from "./pack-recorded-delivery.mjs";
+import { packLiveMeshes } from "./pack-live-meshes.mjs";
 import { TASKS } from "../src/task.js";
 import { WORKCELL_COLORS, linearRgba } from "../src/workcellAppearance.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -293,3 +295,5 @@ const xml = `<mujoco model="precision insertion">
   </worldbody>
 </mujoco>`;
 await writeFile(new URL("scene.xml", root), xml);
+await packLiveMeshes();
+await writeRecordedDelivery();

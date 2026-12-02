@@ -15,6 +15,7 @@ function clock(seconds) {
 function RecordedScene({ onUnavailable }) {
   const container = useRef(null);
   const player = useRef(null);
+  const [requested, setRequested] = useState(false);
   const [ready, setReady] = useState(false);
   const [timeline, setTimeline] = useState(null);
   const [time, setTime] = useState(0);
@@ -25,6 +26,7 @@ function RecordedScene({ onUnavailable }) {
   const [view, setView] = useState("follow");
 
   useEffect(() => {
+    if (!requested) return;
     const abort = new AbortController();
     let instance;
     const element = container.current;
@@ -46,25 +48,21 @@ function RecordedScene({ onUnavailable }) {
           return;
         }
         player.current = instance;
+        instance.play(true);
         setReady(true);
+        setPlaying(true);
+        setStarted(true);
       } catch {
         if (!abort.signal.aborted) onUnavailable();
       }
     }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        observer.disconnect();
-        load();
-      }
-    }, { rootMargin: "120px" });
-    observer.observe(element);
+    load();
     return () => {
       abort.abort();
-      observer.disconnect();
       instance?.dispose();
       player.current = null;
     };
-  }, [onUnavailable]);
+  }, [onUnavailable, requested]);
 
   const selectView = (next) => {
     setView(next);
@@ -76,6 +74,10 @@ function RecordedScene({ onUnavailable }) {
     selectView(next === "both" ? "follow" : next);
   };
   const toggle = () => {
+    if (!player.current) {
+      setRequested(true);
+      return;
+    }
     player.current.play(!playing);
     setStarted(true);
     setPlaying(!playing);
@@ -101,11 +103,15 @@ function RecordedScene({ onUnavailable }) {
 
   return <div className="recorded-scene">
     <div className="recorded-canvas" ref={container}>
-      {!ready && <img className="workcell-poster" src={base + "media/workcell-poster.jpg"} alt="Franka arms at the USB-C and charger fixtures" />}
-      {!ready && <span className="scene-load" role="status">Loading recorded scene…</span>}
+      {!ready && <picture>
+        <source type="image/webp" srcSet={base + "media/workcell-poster-520.webp 520w, " + base + "media/workcell-poster-915.webp 915w"}
+          sizes="(max-width: 600px) calc(100vw - 32px), (max-width: 1180px) calc(100vw - 48px), 1132px" />
+        <img className="workcell-poster" src={base + "media/workcell-poster.jpg"} alt="Franka arms at the USB-C and charger fixtures" />
+      </picture>}
+      {requested && !ready && <span className="scene-load" role="status">Loading recorded scene…</span>}
+      {(!requested || (ready && !started)) && <PlayOverlay onPlay={toggle} />}
       {ready && <>
         <span className="scene-view-name">{fixedView ? (view.startsWith("wrist-") ? "Wrist camera" : "External camera") : view === "follow" ? "Following insertion" : view === "overview" ? "Workcell overview" : view === "setup" ? "Camera setup" : (view === "usb" ? "USB-C" : "Charger") + " close-up"}</span>
-        {!started && <PlayOverlay onPlay={toggle} />}
         <CameraFeedLabels onSelect={selectView} view={view} />
         {!fixedView && <span className="orbit-hint"><span className="desktop-orbit">Drag to orbit · Scroll to zoom</span><span className="touch-orbit">Drag to orbit · Pinch to zoom</span></span>}
       </>}
@@ -113,8 +119,8 @@ function RecordedScene({ onUnavailable }) {
     <div className="scene-deck">
       <div className="scene-transport">
         <div className="actions">
-          <button className="primary workcell-play" type="button" disabled={!ready} onClick={toggle}>
-            <span className={playing ? "pause-glyph" : "play-glyph"} aria-hidden="true"/>{playing ? "Pause" : "Play"}
+          <button className="primary workcell-play" type="button" disabled={requested && !ready} onClick={toggle}>
+            <span className={playing ? "pause-glyph" : "play-glyph"} aria-hidden="true"/>{requested && !ready ? "Loading…" : playing ? "Pause" : "Play"}
           </button>
           <button type="button" className="workcell-reset" aria-label="Reset" title="Reset playback" disabled={!ready} onClick={reset}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 .9 5M4 4v6h6"/></svg>
@@ -194,7 +200,10 @@ function LiveScene({ onUnavailable }) {
 }
 
 export default function Workcell() {
-  const [mode, setMode] = useState(() => navigator.connection?.saveData ? "film" : "recorded");
+  const [mode, setMode] = useState(() => {
+    const network = navigator.connection;
+    return network?.saveData || ["2g", "slow-2g"].includes(network?.effectiveType) ? "film" : "recorded";
+  });
   const [failed3D, setFailed3D] = useState(false);
   const unavailable = React.useCallback(() => {
     setFailed3D(true);
@@ -213,7 +222,7 @@ export default function Workcell() {
     {mode === "live" && <LiveScene onUnavailable={unavailable} />}
     {mode === "film" && <div className="scene-film">
       {failed3D && <p role="status">The 3D viewer could not load. Watch the same sequence here.</p>}
-      <video controls playsInline preload="metadata" poster={base + "media/workcell-poster.jpg"} src={base + "media/workcell-film.mp4"} aria-label="USB-C and charger insertion with external and wrist camera views" />
+      <video controls playsInline preload="none" poster={base + "media/workcell-poster.jpg"} src={base + "media/workcell-film.mp4"} aria-label="USB-C and charger insertion with external and wrist camera views" />
     </div>}
     <p className="caption">Scripted MuJoCo demonstration of USB-C and charger insertion.{mode !== "film" && " Select a camera feed to inspect the contact point."}</p>
   </section>;

@@ -6,9 +6,11 @@ anonymous submission site.
 
 The React page combines an interactive encoding example, paper results,
 real-robot photographs, eight recorded comparison videos and the insertion
-workcell. The first-screen scene loads a compact recorded 3D model automatically.
-Live physics is a lazily loaded React component in that same area;
-there is no iframe or separate demo route. Colors center on `#8080FF`.
+workcell. The workcell opens with a responsive still. Pressing Play loads the recorded scene
+and starts playback. Selecting Live physics loads MuJoCo on demand. Browsers
+that report Data Saver or a 2G connection start in Video mode. Visitors can
+switch modes at any time. The wordmark and favicon use the project violet
+(`#8080FF`) and are stored in `public/brand/`.
 
 The scene reuses the Franka Panda MJCF and meshes, MuJoCo React loading/rendering,
 inverse-kinematics solver, and compact control-panel design of the reference
@@ -57,12 +59,15 @@ python3 scripts/pack-recording.py recording.json public/media/workcell.json.gz
 
 The exporter preserves the rendered geometry as BufferGeometry, world poses,
 materials and per-state cable geometry. The packer deduplicates geometry and
-stores exact Float32 attributes as binary data. Source state hashes are retained.
+stores exact Float32 attributes as binary data. The site build derives a smaller
+recording for playback by indexing repeated vertex values and losslessly compressing
+their bytes. The live mode downloads a single compressed archive of the original
+Franka meshes and can fall back to individual assets. Source state hashes are retained.
 The recorded viewer renders and interpolates saved poses. Its loading poster is
 a capture of the same initial workcell. The viewer offers task and camera selection,
 phase seeking and a live MuJoCo mode. Its low-bandwidth Video option plays the
 complete USB-C and charger sequence with four synchronized camera views. The
-860 × 532 H.264 film uses the original recorded preview frames at 8 fps.
+860 × 532 H.264 film follows the saved poses at 12 fps.
 
 The plug alignment illustration is in `src/AlignmentDiagram.jsx`; the system diagram is in
 `src/ResearchDiagrams.jsx`.
@@ -81,6 +86,11 @@ node scripts/prepare-camera-assets.mjs http://localhost:36832/CarryQ/ public/cam
 
 Remove the temporary source directory before the production build. The runtime
 uses the converted model pack.
+
+To refresh the responsive workcell poster, real-robot photos, and gallery thumbnails
+after updating the originals, run `python3 scripts/make-image-variants.py` with Pillow
+installed. The gallery loads the full-size selected poster as it approaches the viewport
+and keeps video playback on demand.
 
 ## Cameras and process figures
 

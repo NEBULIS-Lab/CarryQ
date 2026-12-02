@@ -10,6 +10,7 @@ import {MotivationDiagram,SystemArchitecture} from "./ResearchDiagrams.jsx";
 import Workcell from './Workcell.jsx';
 import './refinement.css';
 import './project-page.css';
+import './brand.css';
 const BASE = import.meta.env.BASE_URL;
 const file = p => BASE + p;
 const codeLink = import.meta.env.VITE_SUPPLEMENTARY === 'true' ? '../code/README.md' : 'https://github.com/NEBULIS-Lab/CarryQ';
@@ -22,7 +23,7 @@ const links = [
 ];
 
 function Wordmark() {
-  return <><span className="wordmark-carry">Carry</span><span className="wordmark-q">Q</span></>;
+  return <img className="project-logo" src={file('brand/carryq-logo.svg')} width={122} height={35} alt="" />;
 }
 
 function Navigation() {
@@ -144,7 +145,12 @@ function Results() {
 function Real() {
   return <section className="section wrap" id="real">
     <SectionHead n="Real robot" title="Real-robot charging connector insertion">Charging connector insertion on PiPER with π₀.₅. The goal is complete insertion into a power strip, verified by electrical connection.</SectionHead>
-    <div className="real-photos">{[1,2,3].map(i=><figure key={i}><img loading="lazy" src={file(`media/real-${i}.jpg`)} alt={['Real PiPER arm approaching the power strip','Charging connector aligned with the socket','Charging connector successfully inserted'][i-1]}/><figcaption><span>0{i}</span>{['Approach','Align','Insert'][i-1]}</figcaption></figure>)}</div>
+    <div className="real-photos">{[1,2,3].map(i=><figure key={i}>
+      <picture>
+        <source type="image/webp" srcSet={file(`media/real-${i}-400.webp`) + ' 400w, ' + file(`media/real-${i}-800.webp`) + ' 800w'}
+          sizes="(max-width: 600px) calc((100vw - 46px) / 3), (max-width: 1180px) calc((100vw - 76px) / 3), 368px" />
+        <img loading="lazy" decoding="async" width="800" height="800" src={file(`media/real-${i}.jpg`)} alt={['Real PiPER arm approaching the power strip','Charging connector aligned with the socket','Charging connector successfully inserted'][i-1]}/></picture>
+      <figcaption><span>0{i}</span>{['Approach','Align','Insert'][i-1]}</figcaption></figure>)}</div>
     <div className="real-result-head"><h3>Real-robot success</h3><p>50 trials per method · 10 Hz · K = 4</p></div>
     <div className="real-table-wrap"><table className="real-results-table" aria-label="Real robot completed insertion and alignment success rates">
       <thead><tr><th>Bits</th><th>Memoryless</th><th>CarryQ</th><th>Gain</th><th>Alignment</th></tr></thead>

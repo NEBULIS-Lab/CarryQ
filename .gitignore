@@ -25,6 +25,8 @@ results/
 
 # Website dependencies and generated simulator scenes
 node_modules/
+web/src/generated/live-meshes.bin.gz
+web/src/generated/recorded-workcell.bin.gz
 web/public/franka/scene.xml
 web/public/franka/usb.xml
 web/public/franka/charger.xml

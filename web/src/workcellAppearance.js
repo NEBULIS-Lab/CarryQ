@@ -1,6 +1,6 @@
 // Presentation colors only; no geometry, controller or physics changes.
 export const WORKCELL_COLORS = {
-  background: "#242a36",
+  background: "#83938a",
   floor: "#3a3c43",
   mat: "#294c72",
   gridMajor: "#596172",

@@ -1,0 +1,10 @@
+.brand.wordmark .project-logo {
+  display: block;
+  width: 109px;
+  height: auto;
+  flex: none;
+}
+footer .brand.wordmark .project-logo { width: 96px; }
+@media (max-width: 600px) {
+  .nav .project-logo { max-width: 98px; }
+}

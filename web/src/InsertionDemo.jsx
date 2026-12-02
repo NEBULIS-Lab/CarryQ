@@ -28,12 +28,14 @@ import { Cables } from "./Cables.jsx";
 import { TaskCameras } from "./TaskCameras.jsx";
 import CameraFeedLabels from "./CameraFeedLabels.jsx";
 import { WORKCELL_COLORS } from "./workcellAppearance.js";
+import { loadPackedMesh } from "./liveMeshArchive.js";
 import PlayOverlay from "./PlayOverlay.jsx";
 
 
 const config = {
   src: `${import.meta.env.BASE_URL}franka/`,
   sceneFile: "scene.xml",
+  loadAssetBytes: loadPackedMesh,
   homeJoints: TASKS.flatMap((t) => [...HOME.slice(0, 7), t.grip]),
 };
 
@@ -352,11 +354,6 @@ export default function InsertionDemo({ visible = true, onUnavailable }) {
             shadow-mapSize={[2048, 2048]}
           />
           <directionalLight position={[-2, 2, 3]} intensity={0.5} />
-          <gridHelper
-            args={[6, 60, "#a2aaa6", "#c0c6c0"]}
-            rotation={[Math.PI / 2, 0, 0]}
-            position={[0, 0, -0.054]}
-          />
         </MujocoCanvas>
       </MujocoProvider>
       {ready && !started && <PlayOverlay live onPlay={play}/>}

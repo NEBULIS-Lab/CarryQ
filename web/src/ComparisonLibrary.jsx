@@ -27,11 +27,28 @@ export default function ComparisonLibrary() {
   const [selected, setSelected] = useState(videos[0]);
   const [failed, setFailed] = useState(false);
   const player = useRef(null);
+  const library = useRef(null);
+  const [nearby, setNearby] = useState(false);
   const visible = videos.filter(item => filter === 'All' || item.group === filter);
 
   useEffect(() => {
+    if (!window.IntersectionObserver) {
+      setNearby(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setNearby(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '400px 0px' });
+    observer.observe(library.current);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     const element = player.current;
-    if (!element) return;
+    if (!element || !window.IntersectionObserver) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) element.pause();
     });
@@ -51,7 +68,7 @@ export default function ComparisonLibrary() {
     }
   }
 
-  return <section className="wrap section comparison-library" id="gallery" aria-labelledby="comparisons">
+  return <section className="wrap section comparison-library" id="gallery" ref={library} aria-labelledby="comparisons">
     <div className="section-head">
       <h2 id="comparisons">Recorded task comparisons</h2>
       <p>Watch matched 4-bit executions side by side. Each selected clip shows a task that CarryQ completes and Memoryless misses.</p>
@@ -63,8 +80,8 @@ export default function ComparisonLibrary() {
             <img src={media(selected.poster)} alt={selected.title + ' comparison still'} />
             <a className="button" href={media(selected.file)}>Open video file</a>
           </div> : <video key={selected.file} ref={player} controls playsInline muted preload="none"
-            width={selected.width} height={selected.height} src={media(selected.file)}
-            poster={media(selected.poster)} onError={() => setFailed(true)}
+            width={selected.width} height={selected.height} src={nearby ? media(selected.file) : undefined}
+            poster={nearby ? media(selected.poster) : undefined} onError={() => setFailed(true)}
             aria-label={selected.title + ' · Memoryless and CarryQ comparison'} />}
         </div>
         <figcaption>
@@ -80,7 +97,7 @@ export default function ComparisonLibrary() {
         <div className="film-clips" role="group" aria-label="Choose a recording">
           {visible.map(item => <button className="clip-option" key={item.file}
             aria-pressed={selected.file === item.file} onClick={() => select(item)}>
-            <img loading="lazy" decoding="async" src={media(item.poster)} width="78" height="44" alt="" />
+            <img loading="lazy" decoding="async" src={media(item.poster.replace(/\.jpg$/, '-thumb.webp'))} width="78" height="44" alt="" />
             <span>{item.title}</span><time>{duration(item.duration_seconds)}</time>
           </button>)}
         </div>

@@ -11,7 +11,8 @@ try {
   page.on("pageerror",error=>errors.push(error.message));
   page.on("response",response=>{if(response.status()>=400)errors.push(`${response.status()} ${response.url()}`);});
   await page.goto(process.argv[2] || "http://127.0.0.1:38125/CarryQ/",{waitUntil:"domcontentloaded"});
-  await page.waitForFunction(()=>document.querySelector('#playback-view')?.disabled===false);
+  await page.getByRole('button',{name:'Start recorded demonstration'}).waitFor();
+ assert.equal(await page.locator('#playback-view').isDisabled(),true);
   assert.deepEqual(await page.locator('.hero-intro .resource-buttons a').allTextContents(),['Paper','Code','Supplementary material']);
   assert.equal(await page.locator('.hero-intro').evaluate(element=>getComputedStyle(element).textAlign),'start');
   assert.ok(await page.locator('.hero-intro').evaluate(element=>element.getBoundingClientRect().height>300));
