@@ -40,7 +40,8 @@ export function applyBenchTop(mesh, maps) {
   mesh.geometry = geometry;
   mesh.material.dispose();
   mesh.material = new THREE.MeshPhysicalMaterial({
-    ...maps, normalScale:new THREE.Vector2(.13,.13), roughness:.88, specularIntensity:.12,
+    ...maps, color:"#e7e6e1", normalScale:new THREE.Vector2(.13,.13),
+    roughness:.33, metalness:.04, specularIntensity:.12,
   });
   mesh.material.onBeforeCompile = shader => {
     const sample = THREE.ShaderChunk.map_fragment.replace("texture2D( map, vMapUv )",
