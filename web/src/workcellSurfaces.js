@@ -43,17 +43,23 @@ export function applyWorkcellSurface(mesh, kind, surfaces) {
     specularIntensity: wood ? .12 : .42,
     metalness:0,
   });
-  if (wood) {
-    // Tinted, matte bench finish. Keep the scanned grain and compress its red cast.
-    mesh.material.onBeforeCompile = shader => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <map_fragment>",
-        `#include <map_fragment>
-         float grain = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
-         diffuseColor.rgb = mix(vec3(grain * 1.25, grain * 1.08, grain * .90), diffuseColor.rgb, .32);`
-      );
-    };
-  }
+  // Reduce fine background detail with viewing distance. The mating edges and
+  // other geometry retain the native resolution of each sensor.
+  const mapChunk = THREE.ShaderChunk.map_fragment.replace(
+    "texture2D( map, vMapUv )",
+    "texture2D( map, vMapUv, 2.0 * smoothstep(.45, 1.5, vViewPosition.z) )"
+  );
+  const finish = wood
+    ? `float grain = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
+       diffuseColor.rgb = vec3(.114,.091,.070) + .90 * grain;`
+    : `float weave = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
+       diffuseColor.rgb = vec3(.14,.175,.19) * (.67 + 12.0 * weave);`;
+  mesh.material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>", mapChunk + "\n" + finish
+    );
+  };
+  mesh.material.customProgramCacheKey = () => kind;
   mesh.receiveShadow = true;
   previousMaterial.dispose();
 }

@@ -88,17 +88,18 @@
     {
       "asset": "studio_small_03",
       "channel": "environment",
-      "file": "studio_small_03_256.hdr",
+      "file": "workbench_256.hdr",
       "source_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_03_1k.hdr",
       "license": "CC0-1.0",
       "source_sha256": "29267a4aa8c10de26cae758e4e3c4daadde88673798666ad657724bab7224a35",
-      "export_sha256": "8d31ec18b3cc4194868f1ab6548f25d9f569ac419be80bc121d5717f207f7771",
+      "export_sha256": "fbf16fd006eb703e123e10be8aba7f576501d2a66f0741adf0dbfa76246c5f55",
       "size": [
         256,
         128
       ],
-      "bytes": 107094
+      "bytes": 91702,
+      "processing": "Linear HDR downsampling and a warm bench return with two broad wall reflections."
     }
   ],
-  "conversion": "Web delivery: color maps 768 px; normal/roughness maps 512 px; WebP quality 90. No texture content was synthesized."
+  "conversion": "Scanned surface maps use WebP quality 90, with 768 px color and 512 px normal and roughness maps. Environment lighting is recorded separately above."
 }

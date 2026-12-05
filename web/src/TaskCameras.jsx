@@ -3,13 +3,14 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useMujoco, findBodyByName, findGeomByName, getName } from "mujoco-react";
 import * as THREE from "three";
 import { CAMERA_SPECS, createCameraRig, loadCameraModels, renderCameraViews } from "./cameraRig.js";
-import { installStudio, finishWorkcellMesh } from "./workcellStudio.js";
+import { createChargerContact, installStudio, finishWorkcellMesh } from "./workcellStudio.js";
 import { loadWorkcellSurfaces, applyWorkcellSurface } from "./workcellSurfaces.js";
 export { CAMERA_SPECS } from "./cameraRig.js";
 
 export function TaskCameras({view}) {
   const sim=useMujoco();
   const {gl,scene,camera:main,size}=useThree();
+  const [chargerContact] = useState(createChargerContact);
   const [rig,setRig]=useState(null);
   const handIds=useRef({});
   const surfaces=useRef(null), surfaceIds=useRef({}), surfacesApplied=useRef(false);
@@ -24,7 +25,7 @@ export function TaskCameras({view}) {
   useEffect(()=>{
     if(!rig)return;
     scene.add(rig.root);
-    return ()=>scene.remove(rig.root);
+    return ()=>{scene.remove(rig.root);rig.lens?.dispose();rig.lens = null;};
   },[rig,scene]);
   useEffect(()=>{
     if(sim.status!=="ready")return;
@@ -90,14 +91,16 @@ export function TaskCameras({view}) {
       scene.traverse(mesh=>{
         if(!mesh.isMesh)return;
         if(mesh.userData.geomID===undefined && !mesh.userData.cableKind)return;
-        if(mesh.userData.geomID!==surfaceIds.current.floor && mesh.userData.geomID!==surfaceIds.current.table)finishWorkcellMesh(mesh);
+        if(mesh.userData.geomID!==surfaceIds.current.floor && mesh.userData.geomID!==surfaceIds.current.table)finishWorkcellMesh(mesh, chargerContact);
         if(mesh.userData.geomID===surfaceIds.current.floor){applyWorkcellSurface(mesh,"floor",surfaces.current);count++;}
         if(mesh.userData.geomID===surfaceIds.current.table){applyWorkcellSurface(mesh,"mat",surfaces.current);count++;}
       });
       surfacesApplied.current=count===2;
     }
     if(!rig){gl.render(scene,main);return;}
-    rig.update(handPoses());
+    const poses = handPoses();
+    rig.update(poses);
+    chargerContact.update(poses.charger_hand);
     const selected=rig.sensors[view]?.camera;
     if(selected){main.position.copy(selected.position);main.quaternion.copy(selected.quaternion);main.fov=selected.fov;}
     gl.autoClear=false;

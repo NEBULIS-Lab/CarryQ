@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createWorkcellLens, workcellFocus } from "./workcellLens.js";
 
 import { SENSOR_KEYS } from "./workcellViews.js";
 export { SENSOR_KEYS, SENSOR_LABELS } from "./workcellViews.js";
@@ -144,7 +145,13 @@ export function renderCameraViews(renderer,scene,main,rig,width,height,sensorVie
   main.aspect=width/(height-strip);
   main.updateProjectionMatrix();
   rig.root.visible = !sensorView;
-  renderer.render(scene,main);
+  const focus = sensorView ? null : workcellFocus(main);
+  if (focus && renderer.extensions.has("EXT_color_buffer_float")) {
+    rig.lens ??= createWorkcellLens(renderer);
+    rig.lens.render(scene, main, width, height - strip, focus);
+  } else {
+    renderer.render(scene, main);
+  }
   rig.root.visible = true;
   for(let i=0;i<SENSOR_KEYS.length;i++){
     const sensor=rig.sensors[SENSOR_KEYS[i]];

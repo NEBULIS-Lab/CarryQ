@@ -3,7 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {unpackGeometry,loadCameraModels,createCameraRig,renderCameraViews} from "./cameraRig.js";
 import recordedUrl from "./generated/recorded-workcell.bin.gz?url";
 import { loadRecordedDelivery } from "./recordingTransport.js";
-import { installStudio, finishWorkcellMesh, loadStudioReflection } from "./workcellStudio.js";
+import { createChargerContact, installStudio, finishWorkcellMesh, loadStudioReflection } from "./workcellStudio.js";
 import { WORKCELL_COLORS } from "./workcellAppearance.js";
 import { loadWorkcellSurfaces, applyWorkcellSurface } from "./workcellSurfaces.js";
 import { CABLE_RADII, createCableGeometry, updateCableGeometry, usbCablePoints, powerCablePoints, handPoseFromCableAnchor } from "./cableGeometry.js";
@@ -42,7 +42,8 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
   scene.add(rig.root);
   scene.background = new THREE.Color(WORKCELL_COLORS.background);
   scene.add(model);
-  model.traverse(o => { if(o.isMesh) finishWorkcellMesh(o); });
+  const chargerContact = createChargerContact();
+  model.traverse(o => { if(o.isMesh) finishWorkcellMesh(o, chargerContact); });
   const camera = new THREE.PerspectiveCamera(42, 1, 0.002, 30);
   camera.up.set(0, 0, 1);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -154,6 +155,7 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
         };
       }
       rig.update(hands);
+      chargerContact.update(hands.charger_hand);
     }
     if (Math.abs(lastReport - current) > 0.09 || !playing) {
       lastReport = current;
@@ -235,6 +237,7 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
       document.removeEventListener("visibilitychange", schedule);
       controls.dispose();
       releaseStudio();
+      rig.lens?.dispose();
       const geometries = new Set(), materials = new Set();
       model.traverse((object) => {
         if (object.geometry) geometries.add(object.geometry);

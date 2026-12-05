@@ -7,16 +7,48 @@ import { WORKCELL_COLORS } from "./workcellAppearance.js";
 const finishes = new Map([
   [0xffffff, ["#e7e6e1", .33, .04]], [0xf4f6f7, ["#c5c9cb", .38, .15]],
   [0x898989, ["#373c40", .52, .12]], [0x38c2e5, ["#44869a", .36, .2]],
-  [0xf6f6f2, ["#e4e1d7", .36, .015]], [0xc7cdd1, ["#c4cbd0", .24, .91]],
+  [0xf6f6f2, ["#e4e1d7", .36, .015]], [0xc7cdd1, ["#e6e6e3", .32, .88]],
   [0xddc78e, ["#c3a56a", .31, .82]], [0x656c6f, ["#222724", .77, 0]],
   [0x848989, ["#474541", .58, 0]], [0x8e908e, ["#494b47", .55, 0]],
   [0xdddedb, ["#a4a196", .54, 0]], [0xdbddda, ["#a49f94", .62, 0]],
-  [0x9ba4a8, ["#777d82", .41, .82]], [0xe2e3df, ["#c2c2b8", .77, 0]],
+  [0x9ba4a8, ["#b8bab8", .48, .74]], [0xe2e3df, ["#c2c2b8", .77, 0]],
   [0xe3e5e2, ["#b6b9b5", .75, 0]], [0xe9e7dd, ["#dedad1", .69, 0]],
   [0xdeded5, ["#cccac0", .73, 0]], [0xaab2b7, ["#bfc3c6", .27, .88]],
 ]);
 
-export function finishWorkcellMesh(mesh) {
+// Both viewers provide the measured gripper transform. Use the charger envelope
+// in the hand frame to estimate the missing near-field occlusion on the deck.
+export function createChargerContact() {
+  const worldToHand = {value:new THREE.Matrix4().makeTranslation(0, 0, 10)};
+  const position = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const scale = new THREE.Vector3(1, 1, 1);
+  return {
+    update(hand) {
+      if (!hand) return;
+      position.fromArray(hand.position);
+      rotation.fromArray(hand.quaternion);
+      worldToHand.value.compose(position, rotation, scale).invert();
+    },
+    apply(material) {
+      material.onBeforeCompile = shader => {
+        shader.uniforms.worldToHand = worldToHand;
+        shader.vertexShader = "uniform mat4 worldToHand; varying vec3 gripPosition;\n" +
+          shader.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+            gripPosition = (worldToHand * modelMatrix * vec4(transformed, 1.0)).xyz;`);
+        shader.fragmentShader = "varying vec3 gripPosition;\n" +
+          shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+            vec3 delta = abs(gripPosition - vec3(0.0, 0.0, .116)) - vec3(.021, .018, .024);
+            float gap = length(max(delta, vec3(0.0)));
+            float visibility = 1.0 - .84 * exp(-gap / .0045);
+            reflectedLight.indirectDiffuse *= visibility;
+            reflectedLight.indirectSpecular *= visibility;`);
+      };
+    },
+  };
+}
+
+export function finishWorkcellMesh(mesh, chargerContact) {
   const m = mesh.material;
   if (!m?.isMeshStandardMaterial) return;
   if (m.opacity === 0) {
@@ -33,6 +65,7 @@ export function finishWorkcellMesh(mesh) {
       mesh.material.color.set("#c6c3b6");
       mesh.material.roughness = .59;
       mesh.material.metalness = .012;
+      chargerContact.apply(mesh.material);
       return;
     }
   }
@@ -46,7 +79,7 @@ export function finishWorkcellMesh(mesh) {
 let environment;
 export function loadStudioReflection() {
   if (!environment) {
-    environment = new RGBELoader().loadAsync(import.meta.env.BASE_URL + "materials/studio_small_03_256.hdr")
+    environment = new RGBELoader().loadAsync(import.meta.env.BASE_URL + "materials/workbench_256.hdr")
       .then(texture => {
         texture.mapping = THREE.EquirectangularReflectionMapping;
         return texture;
@@ -66,27 +99,33 @@ export function installStudio(scene, renderer, reflection) {
   let active = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = .88;
-  scene.environmentIntensity = .27;
+  renderer.toneMappingExposure = .82;
+  scene.environmentIntensity = .43;
   scene.environmentRotation.set(Math.PI / 2, 0, -.38, "ZXY");
   if (reflection) scene.environment = reflection;
   else loadStudioReflection().then(map => { if (active && map) scene.environment = map; });
 
-  const key = new THREE.DirectionalLight("#fff1dc", 1.95);
-  key.position.set(-1.1, -.95, 2.8);
-  key.target.position.set(.38, 0, .08);
+  // The ceiling light spans both stations. The shorter side light falls off
+  // across the strip and catches the vertical faces of the plated contacts.
+  const key = new THREE.SpotLight("#fff1e8", 3.7, 0, .94, .72, 2);
+  key.position.set(.02, .90, 1.49);
+  key.target.position.set(.42, .17, .08);
   key.castShadow = true;
-  Object.assign(key.shadow.camera, {left:-1.23,right:1.23,top:1.26,bottom:-1.26,near:.15,far:6});
-  key.shadow.camera.updateProjectionMatrix();
-  key.shadow.mapSize.set(2048,2048);
-  key.shadow.bias = -.00008;
-  key.shadow.normalBias = .00012;
-  key.shadow.radius = 4.5;
-  const sky = new THREE.HemisphereLight("#e4edff","#a99b87",.47);
-  sky.position.set(0,0,1);
-  const bounce = new THREE.DirectionalLight("#e3ebff",.31);
-  bounce.position.set(1.7,.55,1.3);
-  group.add(key,key.target,sky,bounce);
+  key.shadow.camera.near = .46;
+  key.shadow.camera.far = 3.8;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.bias = -.00006;
+  key.shadow.normalBias = .00010;
+  key.shadow.radius = 5;
+
+  const side = new THREE.SpotLight("#eaf1ff", 1.0, 0, 1.04, .90, 2);
+  side.position.set(.95, -.48, .86);
+  side.target.position.set(.44, -.32, .12);
+  const sky = new THREE.HemisphereLight("#ebeef2", "#c8bdb4", .27);
+  sky.position.set(0, 0, 1);
+  const benchFill = new THREE.PointLight("#fff7ea", .19, 0, 2);
+  benchFill.position.set(.94, .56, .48);
+  group.add(key, key.target, side, side.target, benchFill, sky);
   scene.add(group);
 
   const material = (color,roughness,metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
