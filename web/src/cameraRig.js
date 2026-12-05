@@ -33,7 +33,26 @@ export function loadCameraModels() {
       const loader=new THREE.ObjectLoader();
       return Object.fromEntries(Object.entries(data).map(([name,asset])=>{
         asset.object.geometries.forEach(unpackGeometry);
-        return [name,{model:loader.parse(asset.object),bounds:asset.bounds}];
+        const model = loader.parse(asset.object);
+        const finishes = new Map();
+        model.traverse(mesh => {
+          if (!mesh.isMesh) return;
+          const original = mesh.material;
+          if (!finishes.has(original)) {
+            const finish = name === "camera"
+              ? new THREE.MeshStandardMaterial({color:"#8a9093", roughness:.36, metalness:.6, map:original.map})
+              : original.clone();
+            if (name === "mount") Object.assign(finish, {roughness:.51, metalness:.18});
+            if (name === "tripod") {
+              finish.color.set("#4c5254");
+              Object.assign(finish, {roughness:.46, metalness:.45});
+            }
+            finishes.set(original, finish);
+          }
+          mesh.material = finishes.get(original);
+        });
+        for (const original of finishes.keys()) original.dispose();
+        return [name,{model,bounds:asset.bounds}];
       }));
     }).catch(error=>{assetPromise=null;throw error;});
   }

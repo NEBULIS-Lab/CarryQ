@@ -23,7 +23,7 @@ export function applyWorkcellSurface(mesh, kind, surfaces) {
   mesh.geometry = mesh.geometry.clone();
   const positions = mesh.geometry.getAttribute("position");
   const uv = new Float32Array(positions.count * 2);
-  const tile = kind === "floor" ? 1.6 : .8;
+  const tile = kind === "floor" ? 1.32 : .48;
   for (let i=0;i<positions.count;i++) {
     uv[i*2] = positions.getX(i)/tile;
     uv[i*2+1] = positions.getY(i)/tile;
@@ -34,13 +34,26 @@ export function applyWorkcellSurface(mesh, kind, surfaces) {
     mesh.getRenderTarget().dispose();
     mesh.onBeforeRender = () => {};
   }
-  mesh.material = new THREE.MeshStandardMaterial({
+  const wood = kind === "floor";
+  mesh.material = new THREE.MeshPhysicalMaterial({
     ...surfaces[kind],
-    color:kind === "floor" ? new THREE.Color("#bdc9d7") : new THREE.Color("#d5e6ff").multiplyScalar(1.5),
-    normalScale:new THREE.Vector2(kind === "floor"?.3:.55,kind === "floor"?.3:.55),
+    color:kind === "floor" ? new THREE.Color("#c8c1b2") : new THREE.Color("#d9dfeb").multiplyScalar(1.15),
+    normalScale:new THREE.Vector2(kind === "floor"?.23:.30,kind === "floor"?.23:.30),
     roughness:kind === "floor"?.88:1,
+    specularIntensity: wood ? .12 : .42,
     metalness:0,
   });
+  if (wood) {
+    // Tinted, matte bench finish. Keep the scanned grain and compress its red cast.
+    mesh.material.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+         float grain = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
+         diffuseColor.rgb = mix(vec3(grain * 1.25, grain * 1.08, grain * .90), diffuseColor.rgb, .32);`
+      );
+    };
+  }
   mesh.receiveShadow = true;
   previousMaterial.dispose();
 }

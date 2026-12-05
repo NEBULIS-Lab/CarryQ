@@ -3,6 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useMujoco, findBodyByName, findGeomByName, getName } from "mujoco-react";
 import * as THREE from "three";
 import { CAMERA_SPECS, createCameraRig, loadCameraModels, renderCameraViews } from "./cameraRig.js";
+import { installStudio, finishWorkcellMesh } from "./workcellStudio.js";
 import { loadWorkcellSurfaces, applyWorkcellSurface } from "./workcellSurfaces.js";
 export { CAMERA_SPECS } from "./cameraRig.js";
 
@@ -30,6 +31,8 @@ export function TaskCameras({view}) {
     handIds.current=Object.fromEntries(["usb_hand","charger_hand"].map(name=>[name,findBodyByName(sim.mjModelRef.current,name)]));
     surfaceIds.current=Object.fromEntries(["floor","table"].map(name=>[name,findGeomByName(sim.mjModelRef.current,name)]));
   },[sim.status]);
+
+  useEffect(()=>installStudio(scene, gl),[scene,gl]);
 
   const handPoses=()=>{
     const data=sim.mjDataRef?.current;
@@ -85,7 +88,9 @@ export function TaskCameras({view}) {
     if (surfaces.current && !surfacesApplied.current && sim.status==="ready") {
       let count=0;
       scene.traverse(mesh=>{
-        if(!mesh.isMesh || mesh.userData.geomID===undefined)return;
+        if(!mesh.isMesh)return;
+        if(mesh.userData.geomID===undefined && !mesh.userData.cableKind)return;
+        if(mesh.userData.geomID!==surfaceIds.current.floor && mesh.userData.geomID!==surfaceIds.current.table)finishWorkcellMesh(mesh);
         if(mesh.userData.geomID===surfaceIds.current.floor){applyWorkcellSurface(mesh,"floor",surfaces.current);count++;}
         if(mesh.userData.geomID===surfaceIds.current.table){applyWorkcellSurface(mesh,"mat",surfaces.current);count++;}
       });

@@ -3,15 +3,17 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {unpackGeometry,loadCameraModels,createCameraRig,renderCameraViews} from "./cameraRig.js";
 import recordedUrl from "./generated/recorded-workcell.bin.gz?url";
 import { loadRecordedDelivery } from "./recordingTransport.js";
+import { installStudio, finishWorkcellMesh, loadStudioReflection } from "./workcellStudio.js";
 import { WORKCELL_COLORS } from "./workcellAppearance.js";
 import { loadWorkcellSurfaces, applyWorkcellSurface } from "./workcellSurfaces.js";
 import { CABLE_RADII, createCableGeometry, updateCableGeometry, usbCablePoints, powerCablePoints, handPoseFromCableAnchor } from "./cableGeometry.js";
 
 export async function createRecordedWorkcell(container, { signal, onTime, onReady, onOrbit }) {
-  const [recording, assets, surfaces] = await Promise.all([
+  const [recording, assets, surfaces, reflection] = await Promise.all([
     loadRecordedDelivery(recordedUrl,signal),
     loadCameraModels(),
     loadWorkcellSurfaces(),
+    loadStudioReflection(),
   ]);
   signal.throwIfAborted();
   recording.object.geometries.forEach(unpackGeometry);
@@ -39,16 +41,8 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
   const scene = new THREE.Scene();
   scene.add(rig.root);
   scene.background = new THREE.Color(WORKCELL_COLORS.background);
-  scene.add(model, new THREE.HemisphereLight("#f4f7ff", "#9da1a8", 1.9));
-  const light = new THREE.DirectionalLight("#fff3e0", 2.1);
-  light.position.set(1, -2, 5);
-  light.castShadow = true;
-  light.shadow.mapSize.set(1024, 1024);
-  Object.assign(light.shadow.camera, {left: -1.5, right: 1.5, top: 1.5, bottom: -1.5, near: 0.1, far: 10});
-  light.shadow.bias = -0.0005;
-  const fill = new THREE.DirectionalLight("#d5e3ff", .65);
-  fill.position.set(-1.8, 1.2, 2);
-  scene.add(light, fill);
+  scene.add(model);
+  model.traverse(o => { if(o.isMesh) finishWorkcellMesh(o); });
   const camera = new THREE.PerspectiveCamera(42, 1, 0.002, 30);
   camera.up.set(0, 0, 1);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -57,6 +51,7 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(WORKCELL_COLORS.background);
+  const releaseStudio = installStudio(scene, renderer, reflection);
   renderer.domElement.setAttribute("aria-label", "Rotatable recorded MuJoCo insertion workcell");
   container.appendChild(renderer.domElement);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -239,6 +234,7 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
       observer.disconnect();
       document.removeEventListener("visibilitychange", schedule);
       controls.dispose();
+      releaseStudio();
       const geometries = new Set(), materials = new Set();
       model.traverse((object) => {
         if (object.geometry) geometries.add(object.geometry);

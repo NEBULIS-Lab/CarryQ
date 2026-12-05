@@ -346,14 +346,6 @@ export default function InsertionDemo({ visible = true, onUnavailable }) {
             onTask={setActiveTask}
           />
           <color attach="background" args={[WORKCELL_COLORS.background]} />
-          <ambientLight intensity={0.9} />
-          <directionalLight
-            position={[1, -2, 5]}
-            intensity={1.7}
-            castShadow
-            shadow-mapSize={[2048, 2048]}
-          />
-          <directionalLight position={[-2, 2, 3]} intensity={0.5} />
         </MujocoCanvas>
       </MujocoProvider>
       {ready && !started && <PlayOverlay live onPlay={play}/>}

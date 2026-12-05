@@ -84,6 +84,20 @@
         512
       ],
       "bytes": 68916
+    },
+    {
+      "asset": "studio_small_03",
+      "channel": "environment",
+      "file": "studio_small_03_256.hdr",
+      "source_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_03_1k.hdr",
+      "license": "CC0-1.0",
+      "source_sha256": "29267a4aa8c10de26cae758e4e3c4daadde88673798666ad657724bab7224a35",
+      "export_sha256": "8d31ec18b3cc4194868f1ab6548f25d9f569ac419be80bc121d5717f207f7771",
+      "size": [
+        256,
+        128
+      ],
+      "bytes": 107094
     }
   ],
   "conversion": "Web delivery: color maps 768 px; normal/roughness maps 512 px; WebP quality 90. No texture content was synthesized."
