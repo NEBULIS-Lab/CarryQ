@@ -4,6 +4,19 @@ import { applyRoomBounce, loadRoomBounce } from "./workcellBounce.js";
 // Positions are in metres in the recorded workcell frame. z=0 is the work surface.
 export const BENCH = { x:.395, width:1.24, length:1.80, thickness:.038, height:.86 };
 
+let roomMaps, loading;
+export function loadRoomFinishMaps() {
+  loading ??= Promise.all(["door-veneer", "mineral-grain"].map(async name => {
+    const texture = await new THREE.TextureLoader().loadAsync(import.meta.env.BASE_URL + "materials/" + name + ".webp");
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 4;
+    return texture;
+  })).then(([veneer,grain]) => (roomMaps = {veneer,grain}))
+    .catch(() => { loading = null; return null; });
+  return loading;
+}
+
 export function addWorkcellRoom(parent) {
   const group = new THREE.Group();
   group.name = "Robotics laboratory";
@@ -45,11 +58,11 @@ export function addWorkcellRoom(parent) {
 
   const west = -2.12, east = 4.85, south = -4.5, north = 3.05, ceiling = 2.25;
   const cx = (west+east)/2, cy = (south+north)/2;
-  const wall = finish("#dad7ce", .94);
+  const wall = finish("#e1ddd7", .94);
   const westPaint = wall.clone(), northPaint = wall.clone();
-  const ceilingPaint = finish("#e0e0d8", .94);
-  const curb = finish("#828780", .76);
-  const tile = finish("#a2a6a0", .87);
+  const ceilingPaint = finish("#e4e1dd", .94);
+  const curb = finish("#827f80", .76);
+  const tile = finish("#a7a4a2", .87);
   const tileCanvas = document.createElement("canvas");
   tileCanvas.width=tileCanvas.height=192;
   const ctx=tileCanvas.getContext("2d");
@@ -64,7 +77,7 @@ export function addWorkcellRoom(parent) {
   const floorMap = new THREE.CanvasTexture(tileCanvas);
   floorMap.colorSpace=THREE.SRGBColorSpace;
   tile.map=floorMap;
-  const seal = finish("#91958e", .9);
+  const seal = finish("#908d8c", .9);
   const floorWidth = east-west, floorLength = north-south;
   box(seal, cx,cy,ground-.031, floorWidth,floorLength,.052);
   // Flush linoleum tiles with narrow joints.
@@ -98,28 +111,43 @@ export function addWorkcellRoom(parent) {
   for (const x of [west+.01,east-.01]) box(curb,x,cy,ground+.052,.018,floorLength,.104);
   for (const y of [south+.01,north-.01]) box(curb,cx,y,ground+.052,floorWidth,.018,.104);
 
-  const trim = finish("#929b9b", .42, .45);
-  const doors = finish("#a0a69d", .57);
-  const carcass = finish("#798079", .69);
-  const counter = finish("#61665f", .53);
-  const handle = finish("#546060", .43, .6);
+  const trim = finish("#aaa9ab", .42, .45);
+  const doors = finish("#bab4b4", .57);
+  const carcass = finish("#767273", .69);
+  const counter = finish("#615e61", .53);
+  const handle = finish("#68686c", .43, .6);
   // Storage counter and a recessed, frosted observation window on the back wall.
+  const pull = finish("#a8a7a8", .29, .76);
+  const shadowGap = finish("#454346", .81);
   const length = 2.70, bay = length/5, centerY = .70;
   box(carcass,west+.30,centerY,ground+.45,.58,length,.76);
   box(rubber,west+.26,centerY,ground+.035,.47,length-.12,.07);
   box(counter,west+.31,centerY,ground+.854,.64,length+.05,.048);
+  // The recessed plinth and the rail under the counter read across the cabinet run.
+  box(shadowGap,west+.58,centerY,ground+.814,.040,length-.018,.030);
+  function cabinetPull(y,z) {
+    for (const end of [-.066,.066]) box(pull,west+.632,y+end,z,.039,.012,.013);
+    box(pull,west+.653,y,z,.013,.144,.014);
+  }
   for (let i=0;i<5;i++) {
     const y=centerY-length/2+(i+.5)*bay;
-    box(doors,west+.598,y,ground+.45,.025,bay-.009,.746);
-    box(handle,west+.623,y+bay*.25,ground+.65,.025,.015,.112);
+    if (i===0 || i===3) {
+      for (const [z,height] of [[.190,.226],[.447,.270],[.704,.226]]) {
+        box(doors,west+.598,y,ground+z,.025,bay-.010,height);
+        cabinetPull(y,ground+z+height/2-.049);
+      }
+    } else {
+      box(doors,west+.598,y,ground+.45,.025,bay-.010,.746);
+      cabinetPull(y+(i===2?-.115:.115),ground+.745);
+    }
   }
-  const glazing = finish("#a8bcc0", .3, .12);
-  glazing.emissive.set("#9fbbc2"); glazing.emissiveIntensity=.40;
-  const reveal=finish("#7b8888",.66);
+  const glazing = finish("#b8bfc6", .3, .12);
+  glazing.emissive.set("#bbc5d1"); glazing.emissiveIntensity=.40;
+  const reveal=finish("#828489",.66);
   for (const z of [low,high]) box(trim,west-.035,wy,z,.17,ww+.08,.032);
   for (const y of [left,right,wy+.22]) box(trim,west-.035,y,wz,.17,.035,wh);
   box(counter,west+.052,wy,low-.032,.22,ww+.10,.026);
-  const glass=new THREE.MeshPhysicalMaterial({color:"#b8d7d5",roughness:.16,
+  const glass=new THREE.MeshPhysicalMaterial({color:"#cbd2db",roughness:.16,
     metalness:0,transparent:true,opacity:.21,depthWrite:false});
   wallPanel(glass,west-.08,wy,wz,ww,wh,[1,0,0]);
   // The return walls and distant interior give the glass parallax while orbiting.
@@ -134,7 +162,7 @@ export function addWorkcellRoom(parent) {
   group.add(daylight);
 
   // Compact bench supply with its screen asleep.
-  const casing=finish("#cecfc6",.52), fascia=finish("#b7c1bb",.60);
+  const casing=finish("#cecfc6",.52), fascia=finish("#b9b7b7",.60);
   const display=finish("#293b3e",.22);
   const iy=1.65, base=ground+.878, ix=west+.37;
   for (const side of [-1,1]) box(rubber,ix,iy+side*.09,base+.008,.15,.033,.016);
@@ -150,14 +178,52 @@ export function addWorkcellRoom(parent) {
     for (const offset of [-.030,.030]) box(handle,west+.056,y+offset,.22,.004,.017,.020);
   }
 
-  const door = finish("#a7b4b1", .62);
-  const yDoor=north-.033, xDoor=.62, doorHeight=2.06;
-  box(trim,xDoor,yDoor,ground+doorHeight/2,1.00,.055,doorHeight);
-  box(door,xDoor,yDoor-.034,ground+(doorHeight-.04)/2,.92,.025,doorHeight-.04);
-  box(trim,xDoor-.18,yDoor-.054,ground+1.51,.31,.019,.61);
-  box(glazing,xDoor-.18,yDoor-.065,ground+1.51,.264,.008,.564);
-  box(trim,xDoor,yDoor-.054,ground+.13,.90,.009,.22);
-  box(handle,xDoor+.33,yDoor-.073,ground+.96,.13,.052,.019);
+  // A flush hardwood leaf with a recessed glazed opening. Coordinates are metres.
+  const veneer = finish("#ad8b72", .49);
+  const gasket = finish("#3b393b", .76);
+  const stainless = finish("#bcbcc0", .34, .72);
+  const jamb = finish("#a19b98", .62);
+  const doorX=.62, faceY=north-.078, width=.92, height=2.02;
+  const lightX=doorX-.17, lightZ=ground+1.50, lightW=.255, lightH=.545;
+  const outline = new THREE.Shape();
+  outline.moveTo(-width/2,0); outline.lineTo(width/2,0);
+  outline.lineTo(width/2,height); outline.lineTo(-width/2,height); outline.closePath();
+  const hole = new THREE.Path();
+  const leftX=lightX-doorX-lightW/2, bottom=1.50-lightH/2;
+  hole.moveTo(leftX,bottom); hole.lineTo(leftX,bottom+lightH);
+  hole.lineTo(leftX+lightW,bottom+lightH); hole.lineTo(leftX+lightW,bottom); hole.closePath();
+  outline.holes.push(hole);
+  const leafGeometry = new THREE.ExtrudeGeometry(outline,{depth:.038,bevelEnabled:false});
+  const uv=leafGeometry.attributes.uv, vertices=leafGeometry.attributes.position;
+  for (let i=0;i<uv.count;i++) uv.setXY(i,vertices.getX(i)/width+.5,vertices.getY(i)/height);
+  const leaf = new THREE.Mesh(leafGeometry,veneer);
+  leaf.rotation.x=Math.PI/2; leaf.position.set(doorX,faceY+.038,ground+.009);
+  leaf.receiveShadow=true; group.add(leaf);
+  for (const side of [-1,1]) {
+    box(jamb,doorX+side*(width/2+.030),faceY+.015,ground+height/2+.02,.047,.097,height+.04);
+    box(gasket,doorX+side*(width/2+.003),faceY+.012,ground+height/2+.009,.006,.036,height);
+  }
+  box(jamb,doorX,faceY+.015,ground+height+.040,width+.106,.097,.047);
+  box(gasket,doorX,faceY+.012,ground+height+.015,width+.009,.036,.009);
+  const glassZ=lightZ+.009;
+  box(glazing,lightX,faceY+.030,glassZ,lightW,.008,lightH);
+  for (const side of [-1,1]) {
+    box(stainless,lightX+side*lightW/2,faceY-.002,glassZ,.018,.014,lightH+.018);
+    box(stainless,lightX,faceY-.002,glassZ+side*lightH/2,lightW+.018,.014,.018);
+    box(gasket,lightX+side*(lightW/2-.012),faceY+.007,glassZ,.006,.008,lightH-.023);
+    box(gasket,lightX,faceY+.007,glassZ+side*(lightH/2-.012),lightW-.023,.008,.006);
+  }
+  // Brushed kick plate, countersunk fixings and a returned lever on its backplate.
+  box(stainless,doorX,faceY-.002,ground+.139,width-.035,.004,.222);
+  for (const x of [-.422,.422]) for (const z of [.049,.229])
+    box(handle,doorX+x,faceY-.0045,ground+z,.006,.0015,.006);
+  const lockX=doorX+.365, gripZ=ground+.983;
+  box(stainless,lockX,faceY-.006,gripZ-.012,.044,.012,.157);
+  box(handle,lockX,faceY-.032,gripZ+.019,.019,.048,.018);
+  box(pull,lockX-.053,faceY-.058,gripZ+.019,.126,.019,.020);
+  box(pull,lockX-.113,faceY-.047,gripZ+.019,.012,.028,.020);
+  for (const z of [.24,1.02,1.79])
+    box(stainless,doorX-width/2-.004,faceY-.002,ground+z,.012,.019,.075);
 
   const light = finish("#edf0ea", .86);
   light.emissive.set("#fff8e9"); light.emissiveIntensity=1.3;
@@ -175,6 +241,20 @@ export function addWorkcellRoom(parent) {
     group.add(mesh);
   }
   let active = true;
+  function applyFinishes(maps) {
+    if (!active || !maps) return;
+    veneer.color.set("#ffffff");
+    veneer.map = maps.veneer;
+    counter.map = maps.grain;
+    for (const mat of [westPaint,northPaint,wall,doors,counter]) {
+      mat.bumpMap = maps.grain;
+      mat.bumpScale = mat===counter ? .00035 : .00012;
+      mat.needsUpdate = true;
+    }
+    veneer.needsUpdate = true;
+  }
+  if (roomMaps) applyFinishes(roomMaps);
+  else loadRoomFinishMaps().then(applyFinishes);
   loadRoomBounce().then(texture => {
     if (!active) return;
     for (const [mat,chart] of [[tile,0],[westPaint,2],[northPaint,3],[doors,4],[counter,5]]) {
@@ -185,10 +265,11 @@ export function addWorkcellRoom(parent) {
     active = false;
     group.removeFromParent();
     group.traverse(mesh => { if (mesh.isInstancedMesh) mesh.dispose(); });
-    const materials = new Set([...batches.keys(), wall, westPaint, northPaint, ceilingPaint]);
+    const materials = new Set([...batches.keys(), wall, westPaint, northPaint, ceilingPaint,veneer]);
     for (const mat of materials) mat.dispose();
     glass.dispose();
     floorMap.dispose();
+    leafGeometry.dispose();
     panel.dispose();
     cube.dispose();
   };

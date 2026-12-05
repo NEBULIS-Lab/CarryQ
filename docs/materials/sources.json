@@ -57,6 +57,21 @@
       ],
       "bytes": 91702,
       "processing": "Linear HDR downsampling and a warm bench return with two broad wall reflections."
+    },
+    {
+      "asset": "dark_wood",
+      "channel": "color",
+      "file": "door-veneer.webp",
+      "source_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_wood/dark_wood_diff_1k.jpg",
+      "license": "CC0-1.0",
+      "source_sha256": "d68da31655bf47024af893156a6a01a6c95bb60f55d97e2dc9bdd47be320e5b5",
+      "export_sha256": "77fdacb439b8452e48e39b3929b5da96c6f1ee2dd71b174a2c52825490619d15",
+      "size": [
+        384,
+        640
+      ],
+      "bytes": 26050,
+      "processing": "Straight grain from the color scan, rotated vertically and toned for a satin wood door."
     }
   ],
   "conversion": "Scanned surface maps use WebP quality 90, with 768 px color and 512 px normal and roughness maps. Environment lighting is recorded separately above."

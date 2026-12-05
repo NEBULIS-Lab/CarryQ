@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { BENCH } from "./workcellRoom.js";
+import { BENCH, loadRoomFinishMaps } from "./workcellRoom.js";
 import { applyRoomBounce, loadRoomBounce } from "./workcellBounce.js";
 
 let pending;
@@ -14,7 +14,7 @@ export function loadBenchFinish() {
       if (channel === "color") texture.colorSpace = THREE.SRGBColorSpace;
       return texture;
     });
-    pending = Promise.all([...maps, loadRoomBounce()])
+    pending = Promise.all([...maps, loadRoomBounce(), loadRoomFinishMaps()])
       .then(([map, normalMap, roughnessMap, bounce]) => ({map, normalMap, roughnessMap, bounce}))
       .catch(error => {pending=null; throw error;});
   }
