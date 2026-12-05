@@ -1,65 +1,55 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { BENCH } from "./workcellRoom.js";
 
 let pending;
-export function loadWorkcellSurfaces() {
+export function loadBenchFinish() {
   if (!pending) {
     const loader = new THREE.TextureLoader();
-    pending = Promise.all(["dark_wood", "denim_fabric_06"].map(async asset => {
-      const textures = await Promise.all(["color", "normal", "roughness"].map(async channel => {
-        const texture = await loader.loadAsync(import.meta.env.BASE_URL + `materials/${asset}_${channel}.webp`);
-        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-        texture.anisotropy = 8;
-        if (channel === "color") texture.colorSpace = THREE.SRGBColorSpace;
-        return texture;
-      }));
-      return {map:textures[0], normalMap:textures[1], roughnessMap:textures[2]};
-    })).then(([floor,mat])=>({floor,mat})).catch(error=>{pending=null;throw error;});
+    pending = Promise.all(["color", "normal", "roughness"].map(async channel => {
+      const texture = await loader.loadAsync(import.meta.env.BASE_URL + `materials/dark_wood_${channel}.webp`);
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.anisotropy = 8;
+      if (channel === "color") texture.colorSpace = THREE.SRGBColorSpace;
+      return texture;
+    })).then(([map, normalMap, roughnessMap]) => ({map, normalMap, roughnessMap}))
+      .catch(error => {pending=null; throw error;});
   }
   return pending;
 }
 
-export function applyWorkcellSurface(mesh, kind, surfaces) {
-  const previousMaterial = mesh.material;
-  mesh.geometry = mesh.geometry.clone();
-  const positions = mesh.geometry.getAttribute("position");
-  const uv = new Float32Array(positions.count * 2);
-  const tile = kind === "floor" ? 1.32 : .48;
-  for (let i=0;i<positions.count;i++) {
-    uv[i*2] = positions.getX(i)/tile;
-    uv[i*2+1] = positions.getY(i)/tile;
+export function hideCollisionFloor(mesh) {
+  if (mesh.getRenderTarget) mesh.getRenderTarget().dispose();
+  mesh.onBeforeRender = () => {};
+  mesh.material.visible = false;
+  mesh.castShadow = false;
+}
+
+export function applyBenchTop(mesh, maps) {
+  const geometry = new RoundedBoxGeometry(BENCH.width, BENCH.length, BENCH.thickness, 2, .003);
+  const positions = geometry.getAttribute("position"), normals = geometry.getAttribute("normal");
+  const uv = geometry.getAttribute("uv");
+  for (let i=0; i<positions.count; i++) {
+    const x=positions.getX(i), y=positions.getY(i), z=positions.getZ(i);
+    if (Math.abs(normals.getZ(i)) > .5) uv.setXY(i,y/1.6,x/1.1);
+    else uv.setXY(i,(Math.abs(normals.getX(i))>.5?y:x)/1.6,z/1.1);
   }
-  mesh.geometry.setAttribute("uv",new THREE.BufferAttribute(uv,2));
-  // A matte scanned surface replaces the live scene's mirror shader.
-  if (mesh.getRenderTarget) {
-    mesh.getRenderTarget().dispose();
-    mesh.onBeforeRender = () => {};
-  }
-  const wood = kind === "floor";
+  // The live and recorded table bodies use the original simulation origin.
+  geometry.translate(BENCH.x-mesh.position.x,-mesh.position.y,-BENCH.thickness/2-mesh.position.z);
+  mesh.geometry.dispose();
+  mesh.geometry = geometry;
+  mesh.material.dispose();
   mesh.material = new THREE.MeshPhysicalMaterial({
-    ...surfaces[kind],
-    color:kind === "floor" ? new THREE.Color("#c8c1b2") : new THREE.Color("#d9dfeb").multiplyScalar(1.15),
-    normalScale:new THREE.Vector2(kind === "floor"?.23:.30,kind === "floor"?.23:.30),
-    roughness:kind === "floor"?.88:1,
-    specularIntensity: wood ? .12 : .42,
-    metalness:0,
+    ...maps, normalScale:new THREE.Vector2(.13,.13), roughness:.88, specularIntensity:.12,
   });
-  // Reduce fine background detail with viewing distance. The mating edges and
-  // other geometry retain the native resolution of each sensor.
-  const mapChunk = THREE.ShaderChunk.map_fragment.replace(
-    "texture2D( map, vMapUv )",
-    "texture2D( map, vMapUv, 2.0 * smoothstep(.45, 1.5, vViewPosition.z) )"
-  );
-  const finish = wood
-    ? `float grain = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
-       diffuseColor.rgb = vec3(.114,.091,.070) + .90 * grain;`
-    : `float weave = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
-       diffuseColor.rgb = vec3(.14,.175,.19) * (.67 + 12.0 * weave);`;
   mesh.material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <map_fragment>", mapChunk + "\n" + finish
+    const sample = THREE.ShaderChunk.map_fragment.replace("texture2D( map, vMapUv )",
+      "texture2D( map, vMapUv, 2.0 * smoothstep(.45, 1.5, vViewPosition.z) )");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", sample + `
+      float grain = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
+      diffuseColor.rgb = vec3(.26,.204,.148) + vec3(.90,.76,.60) * grain;`).replace(
+      "#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = .64 + .36 * roughnessFactor;"
     );
   };
-  mesh.material.customProgramCacheKey = () => kind;
-  mesh.receiveShadow = true;
-  previousMaterial.dispose();
+  mesh.castShadow = mesh.receiveShadow = true;
 }

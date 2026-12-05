@@ -5,14 +5,14 @@ import recordedUrl from "./generated/recorded-workcell.bin.gz?url";
 import { loadRecordedDelivery } from "./recordingTransport.js";
 import { createChargerContact, installStudio, finishWorkcellMesh, loadStudioReflection } from "./workcellStudio.js";
 import { WORKCELL_COLORS } from "./workcellAppearance.js";
-import { loadWorkcellSurfaces, applyWorkcellSurface } from "./workcellSurfaces.js";
+import { loadBenchFinish, applyBenchTop, hideCollisionFloor } from "./workcellSurfaces.js";
 import { CABLE_RADII, createCableGeometry, updateCableGeometry, usbCablePoints, powerCablePoints, handPoseFromCableAnchor } from "./cableGeometry.js";
 
 export async function createRecordedWorkcell(container, { signal, onTime, onReady, onOrbit }) {
   const [recording, assets, surfaces, reflection] = await Promise.all([
     loadRecordedDelivery(recordedUrl,signal),
     loadCameraModels(),
-    loadWorkcellSurfaces(),
+    loadBenchFinish(),
     loadStudioReflection(),
   ]);
   signal.throwIfAborted();
@@ -21,8 +21,8 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
   const model = objectLoader.parse(recording.object);
   const objects = new Map();
   model.traverse((object) => objects.set(object.name, object));
-  applyWorkcellSurface(objects.get("mesh_0"),"floor",surfaces);
-  applyWorkcellSurface(objects.get("mesh_1"),"mat",surfaces);
+  hideCollisionFloor(objects.get("mesh_0"));
+  applyBenchTop(objects.get("mesh_1"),surfaces);
   const cableRoles=recording.cables || {usb:"mesh_204",power:"mesh_205",usbAnchor:"mesh_58"};
   const usbCable=objects.get(cableRoles.usb),powerCable=objects.get(cableRoles.power),usbAnchor=objects.get(cableRoles.usbAnchor);
   const connectorPose=()=>handPoseFromCableAnchor(usbAnchor.position.toArray(),usbAnchor.quaternion.toArray());
@@ -75,9 +75,9 @@ export async function createRecordedWorkcell(container, { signal, onTime, onRead
     position: new THREE.Vector3(...position), target: new THREE.Vector3(...target)
   });
   const views = {
-    overview: pose([1.03, -1.55, 1.22], [.48, 0, .27]),
-    portrait: pose([1.5, -1.75, 1.4], [.48, 0, .27]),
-    setup: pose([2.5, -2.6, 2.2], [.65, 0, .35]),
+    overview: pose([1.10, -2.16, 1.02], [.34, 0, .16]),
+    portrait: pose([1.85, -2.4, 1.16], [.34, 0, .16]),
+    setup: pose([2.95, -2.82, .98], [.52, 0, -.06]),
     usb: pose([.7, -.16, .43], [.48, -.42, .25]),
     charger: pose([.7, .14, .37], [.48, .42, .205]),
   };

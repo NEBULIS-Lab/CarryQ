@@ -4,7 +4,7 @@ import { useMujoco, findBodyByName, findGeomByName, getName } from "mujoco-react
 import * as THREE from "three";
 import { CAMERA_SPECS, createCameraRig, loadCameraModels, renderCameraViews } from "./cameraRig.js";
 import { createChargerContact, installStudio, finishWorkcellMesh } from "./workcellStudio.js";
-import { loadWorkcellSurfaces, applyWorkcellSurface } from "./workcellSurfaces.js";
+import { loadBenchFinish, applyBenchTop, hideCollisionFloor } from "./workcellSurfaces.js";
 export { CAMERA_SPECS } from "./cameraRig.js";
 
 export function TaskCameras({view}) {
@@ -19,7 +19,7 @@ export function TaskCameras({view}) {
     loadCameraModels().then(assets=>{
       if(!disposed)setRig(createCameraRig(assets));
     });
-    loadWorkcellSurfaces().then(assets=>{if(!disposed)surfaces.current=assets;});
+    loadBenchFinish().then(assets=>{if(!disposed)surfaces.current=assets;});
     return ()=>{disposed=true;};
   },[]);
   useEffect(()=>{
@@ -92,8 +92,8 @@ export function TaskCameras({view}) {
         if(!mesh.isMesh)return;
         if(mesh.userData.geomID===undefined && !mesh.userData.cableKind)return;
         if(mesh.userData.geomID!==surfaceIds.current.floor && mesh.userData.geomID!==surfaceIds.current.table)finishWorkcellMesh(mesh, chargerContact);
-        if(mesh.userData.geomID===surfaceIds.current.floor){applyWorkcellSurface(mesh,"floor",surfaces.current);count++;}
-        if(mesh.userData.geomID===surfaceIds.current.table){applyWorkcellSurface(mesh,"mat",surfaces.current);count++;}
+        if(mesh.userData.geomID===surfaceIds.current.floor){hideCollisionFloor(mesh);count++;}
+        if(mesh.userData.geomID===surfaceIds.current.table){applyBenchTop(mesh,surfaces.current);count++;}
       });
       surfacesApplied.current=count===2;
     }

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js";
-import { WORKCELL_COLORS } from "./workcellAppearance.js";
+import { addWorkcellRoom, BENCH } from "./workcellRoom.js";
 
 // The capture retains the MJCF material colors, including parts without a geom name.
 // Use the same finish definitions before lighting in both renderers.
@@ -135,13 +135,7 @@ export function installStudio(scene, renderer, reflection) {
     m.position.set(x,y,z); m.scale.set(sx,sy,sz); m.receiveShadow = true;
     group.add(m); return m;
   }
-  // Sage laboratory wall and a floor below the existing wooden bench.
-  const wall = material(WORKCELL_COLORS.background,.93);
-  const skirting = material("#696f68",.66);
-  part(block,wall,-2.8,0,1.4,.08,16,5.0);
-  part(block,wall,0,3.4,1.4,16,.08,5.0);
-  part(block,skirting,-2.751,0,-.69,.02,16,.12);
-  part(block,material("#838580",.87),0,0,-.82,18,18,.06);
+  const releaseRoom = addWorkcellRoom(group);
   // Machined fixture grooves, countersunk fasteners and witness marks at physical scale.
   const graphite = material("#363b3e",.59,.3);
   const head = material("#93999a",.33,.83);
@@ -186,7 +180,10 @@ export function installStudio(scene, renderer, reflection) {
   for(const [x,y,w,h] of [[0,-.42,.27,.26],[0,.42,.27,.26],[.48,.42,.38,.14],[.48,-.42,.14,.12]]) {
     const m=part(plane,shade,x,y,.00022,w,h,1);m.renderOrder=1;
   }
+  const floorShade = part(plane,shade,BENCH.x,0,-BENCH.height+.001,BENCH.width*1.42,BENCH.length*1.38,1);
+  floorShade.renderOrder=1;
   return () => {
+    releaseRoom();
     active=false; scene.remove(group);
     scene.environment=previous.env;scene.environmentIntensity=previous.intensity;
     scene.environmentRotation.copy(previous.rotation);

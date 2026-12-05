@@ -45,11 +45,11 @@ function Camera({ view }) {
   useEffect(() => {
     if (view.startsWith('global-') || view.startsWith('wrist-')) return;
     const t = TASKS.find((t) => t.key === view);
-    const target = t ? [t.x, t.y, t.mouth + 0.025] : [0.48, 0, 0.27];
+    const target = t ? [t.x, t.y, t.mouth + 0.025] : view==="setup" ? [.52,0,-.06] : [.34,0,.16];
     camera.position.set(
       ...(t
         ? [t.x + 0.19, t.y + (t.key === "usb" ? 0.24 : -0.24), t.mouth + 0.17]
-        : view==="setup" ? [2.5,-2.6,2.2] : [1.03, -1.55, 1.22]),
+        : view==="setup" ? [2.95,-2.82,.98] : [1.10,-2.16,1.02]),
     );
     if (size.width < size.height) {
       const scale = t ? 1.35 : 2.2;

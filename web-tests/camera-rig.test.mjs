@@ -1,3 +1,4 @@
+import {BENCH} from "../web/src/workcellRoom.js";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -29,7 +30,8 @@ test("external cameras use raised three-leg assets and wrist views follow the ha
   for(const key of SENSOR_KEYS.filter(key=>key.startsWith("global"))){
     const item=rig.sensors[key];
     assert.ok(item.camera.position.z>.9);
-    const size=new Box3().setFromObject(item.support).getSize(new Vector3());
-    assert.ok(Math.abs(size.z-1.1)<.002);
+    const bounds=new Box3().setFromObject(item.support);
+    assert.ok(Math.abs(bounds.min.z+BENCH.height)<.002);
+    assert.ok(Math.abs(bounds.max.z-1.045)<.002);
   }
 });

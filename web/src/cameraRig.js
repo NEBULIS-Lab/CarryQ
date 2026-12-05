@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { BENCH } from "./workcellRoom.js";
 import { createWorkcellLens, workcellFocus } from "./workcellLens.js";
 
 import { SENSOR_KEYS } from "./workcellViews.js";
@@ -93,9 +94,9 @@ export function createCameraRig(assets) {
       adjust.add(tripod);
       adjust.rotation.x=Math.PI/2;
       const scale=1.1/height;
-      adjust.scale.setScalar(scale);
+      adjust.scale.set(scale,(1.045+BENCH.height)/height,scale);
       support.add(adjust);
-      support.position.set(spec.position[0],spec.position[1],-.055);
+      support.position.set(spec.position[0],spec.position[1],-BENCH.height);
       root.add(support);
       // The RealSense bottom screw seat sits on the tripod's quick-release head.
       const screw=new THREE.Vector3(0,-.0125,.0125).applyQuaternion(camera.quaternion);
