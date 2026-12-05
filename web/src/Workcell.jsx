@@ -222,7 +222,7 @@ export default function Workcell() {
     {mode === "live" && <LiveScene onUnavailable={unavailable} />}
     {mode === "film" && <div className="scene-film">
       {failed3D && <p role="status">The 3D viewer could not load. Watch the same sequence here.</p>}
-      <video controls playsInline preload="none" poster={base + "media/workcell-poster.jpg"} src={base + "media/workcell-film.mp4"} aria-label="USB-C and charger insertion with external and wrist camera views" />
+      <video controls playsInline preload="none" poster={base + "media/workcell-film-poster.webp"} src={base + "media/workcell-film.mp4"} aria-label="USB-C and charger insertion with external and wrist camera views" />
     </div>}
     <p className="caption">Scripted MuJoCo demonstration of USB-C and charger insertion.{mode !== "film" && " Select a camera feed to inspect the contact point."}</p>
   </section>;

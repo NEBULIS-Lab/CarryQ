@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { applyRoomBounce, loadRoomBounce } from "./workcellBounce.js";
 
 // Positions are in metres in the recorded workcell frame. z=0 is the work surface.
 export const BENCH = { x:.395, width:1.24, length:1.80, thickness:.038, height:.86 };
@@ -44,7 +45,8 @@ export function addWorkcellRoom(parent) {
 
   const west = -2.12, east = 4.85, south = -4.5, north = 3.05, ceiling = 2.25;
   const cx = (west+east)/2, cy = (south+north)/2;
-  const wall = finish("#d8d7cf", .94);
+  const wall = finish("#dad7ce", .94);
+  const westPaint = wall.clone(), northPaint = wall.clone();
   const ceilingPaint = finish("#e0e0d8", .94);
   const curb = finish("#828780", .76);
   const tile = finish("#a2a6a0", .87);
@@ -85,21 +87,21 @@ export function addWorkcellRoom(parent) {
   const wy=.70, wz=.91, ww=2.15, wh=.88;
   // Four reveals open onto a shallow glazed corridor beyond the storage counter.
   const low=wz-wh/2, high=wz+wh/2, left=wy-ww/2, right=wy+ww/2;
-  wallPanel(wall,west,cy,(ground+low)/2,floorLength,low-ground,[1,0,0]);
-  wallPanel(wall,west,cy,(high+ceiling)/2,floorLength,ceiling-high,[1,0,0]);
-  wallPanel(wall,west,(south+left)/2,wz,left-south,wh,[1,0,0]);
-  wallPanel(wall,west,(north+right)/2,wz,north-right,wh,[1,0,0]);
+  wallPanel(westPaint,west,cy,(ground+low)/2,floorLength,low-ground,[1,0,0]);
+  wallPanel(westPaint,west,cy,(high+ceiling)/2,floorLength,ceiling-high,[1,0,0]);
+  wallPanel(westPaint,west,(south+left)/2,wz,left-south,wh,[1,0,0]);
+  wallPanel(westPaint,west,(north+right)/2,wz,north-right,wh,[1,0,0]);
   wallPanel(wall,east,cy,mid,floorLength,h,[-1,0,0]);
-  wallPanel(wall,cx,north,mid,floorWidth,h,[0,-1,0]);
+  wallPanel(northPaint,cx,north,mid,floorWidth,h,[0,-1,0]);
   wallPanel(wall,cx,south,mid,floorWidth,h,[0,1,0]);
   wallPanel(ceilingPaint,cx,cy,ceiling,floorWidth,floorLength,[0,0,-1]);
   for (const x of [west+.01,east-.01]) box(curb,x,cy,ground+.052,.018,floorLength,.104);
   for (const y of [south+.01,north-.01]) box(curb,cx,y,ground+.052,floorWidth,.018,.104);
 
   const trim = finish("#929b9b", .42, .45);
-  const doors = finish("#a9b5b1", .57);
-  const carcass = finish("#818c89", .69);
-  const counter = finish("#657371", .53);
+  const doors = finish("#a0a69d", .57);
+  const carcass = finish("#798079", .69);
+  const counter = finish("#61665f", .53);
   const handle = finish("#546060", .43, .6);
   // Storage counter and a recessed, frosted observation window on the back wall.
   const length = 2.70, bay = length/5, centerY = .70;
@@ -172,10 +174,18 @@ export function addWorkcellRoom(parent) {
     mesh.computeBoundingSphere();
     group.add(mesh);
   }
+  let active = true;
+  loadRoomBounce().then(texture => {
+    if (!active) return;
+    for (const [mat,chart] of [[tile,0],[westPaint,2],[northPaint,3],[doors,4],[counter,5]]) {
+      applyRoomBounce(mat, texture, chart);
+    }
+  });
   return () => {
+    active = false;
     group.removeFromParent();
     group.traverse(mesh => { if (mesh.isInstancedMesh) mesh.dispose(); });
-    const materials = new Set([...batches.keys(), wall, ceilingPaint]);
+    const materials = new Set([...batches.keys(), wall, westPaint, northPaint, ceilingPaint]);
     for (const mat of materials) mat.dispose();
     glass.dispose();
     floorMap.dispose();

@@ -1,13 +1,14 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js";
 import { addWorkcellRoom, BENCH } from "./workcellRoom.js";
 
 // The capture retains the MJCF material colors, including parts without a geom name.
 // Use the same finish definitions before lighting in both renderers.
 const finishes = new Map([
-  [0xffffff, ["#e7e6e1", .33, .04]], [0xf4f6f7, ["#c5c9cb", .38, .15]],
-  [0x898989, ["#373c40", .52, .12]], [0x38c2e5, ["#44869a", .36, .2]],
-  [0xf6f6f2, ["#e4e1d7", .36, .015]], [0xc7cdd1, ["#e6e6e3", .32, .88]],
+  [0xffffff, ["#e4e1da", .31, .025]], [0xf4f6f7, ["#bac0c2", .37, .59]],
+  [0x898989, ["#313536", .63, .07]], [0x38c2e5, ["#44869a", .36, .2]],
+  [0xf6f6f2, ["#ece8df", .26, .012]], [0xc7cdd1, ["#ededeb", .255, .86]],
   [0xddc78e, ["#c3a56a", .31, .82]], [0x656c6f, ["#222724", .77, 0]],
   [0x848989, ["#474541", .58, 0]], [0x8e908e, ["#494b47", .55, 0]],
   [0xdddedb, ["#a4a196", .54, 0]], [0xdbddda, ["#a49f94", .62, 0]],
@@ -50,13 +51,22 @@ export function createChargerContact() {
 
 export function finishWorkcellMesh(mesh, chargerContact) {
   const m = mesh.material;
-  if (!m?.isMeshStandardMaterial) return;
+  if (!m?.isMeshStandardMaterial || m.map) return;
   if (m.opacity === 0) {
     mesh.castShadow = false;
     m.depthWrite = false;
     return;
   }
   const original = m.color.getHex();
+  if (original === 0xc7cdd1) {
+    mesh.geometry.computeBoundingBox();
+    const size = mesh.geometry.boundingBox.getSize(new THREE.Vector3());
+    if (Math.abs(size.x-.0016)<.0001 && Math.abs(size.z-.016)<.0001) {
+      const center = mesh.geometry.boundingBox.getCenter(new THREE.Vector3());
+      mesh.geometry = new RoundedBoxGeometry(size.x,size.y,size.z,2,.00022);
+      mesh.geometry.translate(center.x,center.y,center.z);
+    }
+  }
   if (original === 0xf6f6f2) {
     mesh.geometry.computeBoundingSphere();
     const diameter = 2 * mesh.geometry.boundingSphere.radius;
@@ -99,15 +109,15 @@ export function installStudio(scene, renderer, reflection) {
   let active = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = .82;
-  scene.environmentIntensity = .43;
+  renderer.toneMappingExposure = .88;
+  scene.environmentIntensity = .38;
   scene.environmentRotation.set(Math.PI / 2, 0, -.38, "ZXY");
   if (reflection) scene.environment = reflection;
   else loadStudioReflection().then(map => { if (active && map) scene.environment = map; });
 
   // The ceiling light spans both stations. The shorter side light falls off
   // across the strip and catches the vertical faces of the plated contacts.
-  const key = new THREE.SpotLight("#fff1e8", 3.7, 0, .94, .72, 2);
+  const key = new THREE.SpotLight("#fff2df", 3.55, 0, .94, .72, 2);
   key.position.set(.02, .90, 1.49);
   key.target.position.set(.42, .17, .08);
   key.castShadow = true;
@@ -118,10 +128,10 @@ export function installStudio(scene, renderer, reflection) {
   key.shadow.normalBias = .00010;
   key.shadow.radius = 5;
 
-  const side = new THREE.SpotLight("#eaf1ff", 1.0, 0, 1.04, .90, 2);
+  const side = new THREE.SpotLight("#e4efff", 1.30, 0, 1.04, .90, 2);
   side.position.set(.95, -.48, .86);
   side.target.position.set(.44, -.32, .12);
-  const sky = new THREE.HemisphereLight("#ebeef2", "#c8bdb4", .27);
+  const sky = new THREE.HemisphereLight("#e6edf5", "#ccb69e", .24);
   sky.position.set(0, 0, 1);
   const benchFill = new THREE.PointLight("#fff7ea", .19, 0, 2);
   benchFill.position.set(.94, .56, .48);
@@ -181,6 +191,8 @@ export function installStudio(scene, renderer, reflection) {
     const m=part(plane,shade,x,y,.00022,w,h,1);m.renderOrder=1;
   }
   const floorShade = part(plane,shade,BENCH.x,0,-BENCH.height+.001,BENCH.width*1.42,BENCH.length*1.38,1);
+  floorShade.material = shade.clone();
+  floorShade.material.opacity=.36;
   floorShade.renderOrder=1;
   return () => {
     releaseRoom();

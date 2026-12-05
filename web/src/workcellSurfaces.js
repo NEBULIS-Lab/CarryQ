@@ -1,18 +1,21 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { BENCH } from "./workcellRoom.js";
+import { applyRoomBounce, loadRoomBounce } from "./workcellBounce.js";
 
 let pending;
 export function loadBenchFinish() {
   if (!pending) {
     const loader = new THREE.TextureLoader();
-    pending = Promise.all(["color", "normal", "roughness"].map(async channel => {
+    const maps = ["color", "normal", "roughness"].map(async channel => {
       const texture = await loader.loadAsync(import.meta.env.BASE_URL + `materials/dark_wood_${channel}.webp`);
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
       texture.anisotropy = 8;
       if (channel === "color") texture.colorSpace = THREE.SRGBColorSpace;
       return texture;
-    })).then(([map, normalMap, roughnessMap]) => ({map, normalMap, roughnessMap}))
+    });
+    pending = Promise.all([...maps, loadRoomBounce()])
+      .then(([map, normalMap, roughnessMap, bounce]) => ({map, normalMap, roughnessMap, bounce}))
       .catch(error => {pending=null; throw error;});
   }
   return pending;
@@ -25,7 +28,7 @@ export function hideCollisionFloor(mesh) {
   mesh.castShadow = false;
 }
 
-export function applyBenchTop(mesh, maps) {
+export function applyBenchTop(mesh, {bounce, ...maps}) {
   const geometry = new RoundedBoxGeometry(BENCH.width, BENCH.length, BENCH.thickness, 2, .003);
   const positions = geometry.getAttribute("position"), normals = geometry.getAttribute("normal");
   const uv = geometry.getAttribute("uv");
@@ -48,9 +51,10 @@ export function applyBenchTop(mesh, maps) {
       "texture2D( map, vMapUv, 2.0 * smoothstep(.45, 1.5, vViewPosition.z) )");
     shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", sample + `
       float grain = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
-      diffuseColor.rgb = vec3(.26,.204,.148) + vec3(.90,.76,.60) * grain;`).replace(
+      diffuseColor.rgb = mix(vec3(.205,.137,.085), vec3(.48,.348,.235), smoothstep(.003,.18,grain));`).replace(
       "#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = .64 + .36 * roughnessFactor;"
     );
   };
+  applyRoomBounce(mesh.material, bounce, 1);
   mesh.castShadow = mesh.receiveShadow = true;
 }
